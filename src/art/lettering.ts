@@ -28,8 +28,20 @@ export const FACES = {
   fell: { family: 'IM Fell Double Pica' },
   hand: { family: 'Mynerve', flow: true },
   grace: { family: 'Covered By Your Grace', flow: true },
+  yatra: { family: 'Yatra One' },
+  modak: { family: 'Modak' },
+  rozha: { family: 'Rozha One' },
+  amita: { family: 'Amita' },
 } satisfies Record<string, Face>;
 export type FaceKey = keyof typeof FACES;
+
+/** Hindi, Marathi, Sanskrit and Nepali titles get lettering made for them, whichever face was asked for. */
+const DEVA: FaceKey[] = ['yatra', 'modak', 'rozha', 'amita'];
+export const isDeva = (s: string) => /[\u0900-\u097f]/.test(s);
+export function faceFor(text: string, want: FaceKey): FaceKey {
+  if (!isDeva(text)) return DEVA.includes(want) ? 'amarante' : want;
+  return DEVA.includes(want) ? want : DEVA[Object.keys(FACES).indexOf(want) % DEVA.length];
+}
 
 let ctx: CanvasRenderingContext2D | null | undefined;
 const memo = new Map<string, number>();
@@ -47,6 +59,8 @@ export function width100(text: string, family: string): number {
   if (typeof document.fonts?.check !== 'function' || document.fonts.check(`100px "${family}"`)) memo.set(key, w);
   return w;
 }
+/** Whole written letters, so that a vowel sign is never parted from its consonant. */
+export const graphemes = (s: string): string[] => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map((x) => x.segment); } catch { return [...s]; } };
 export const forgetWidths = () => memo.clear();
 
 const JOINERS = new Set(['the', 'of', 'and', 'a', 'an', 'in', 'to', 'on', 'for', 'or', 'by', 'at', 'from', 'who', 'was', 'with', 'le', 'la', 'de', 'du', '&']);
@@ -76,13 +90,13 @@ function breakings(words: string[], maxLines: number): string[][] {
 
 /** Poster-style setting: every line finds its own size, little words stay little. */
 export function compose(text: string, box: LetterBox, o: LetterOptions): Line[] {
-  const face = FACES[o.face] as Face;
+  const face = FACES[faceFor(text, o.face)] as Face;
   const clean = curly(text.replace(/\s+/g, ' ').trim());
   const cased = face.caps ? clean.toUpperCase() : clean;
   let words = cased.split(' ');
   if (words.length > 9) words = [...words.slice(0, 8), words.slice(8).join(' ')];
   const max = o.max ?? 60, min = o.min ?? 7;
-  const lead = 0.98 + (o.gap ?? 0);
+  const lead = (isDeva(text) ? 1.24 : 0.98) + (o.gap ?? 0);
   let best: { lines: Line[]; score: number } | null = null;
   for (const option of breakings(words, Math.min(o.lines ?? 6, words.length))) {
     let lines: Line[] = option.map((t) => {
@@ -111,9 +125,10 @@ export function compose(text: string, box: LetterBox, o: LetterOptions): Line[] 
 }
 
 export function lettering(r: Rand, text: string, box: LetterBox, o: LetterOptions): { svg: string; used: LetterBox } {
-  const face = FACES[o.face] as Face;
+  if (!text.trim()) return { svg: '', used: { x: box.x + box.w / 2, y: box.y, w: 0, h: 0 } };
+  const face = FACES[faceFor(text, o.face)] as Face;
   const lines = compose(text, box, o);
-  const lead = 0.98 + (o.gap ?? 0);
+  const lead = (isDeva(text) ? 1.24 : 0.98) + (o.gap ?? 0);
   const total = lines.reduce((s, l) => s + l.size * lead, 0);
   let y = o.valign === 'bottom' ? box.y + box.h - total : o.valign === 'middle' ? box.y + (box.h - total) / 2 : box.y;
   const top = y;
@@ -124,7 +139,7 @@ export function lettering(r: Rand, text: string, box: LetterBox, o: LetterOption
     const w = (l.w100 * l.size) / 100;
     widest = Math.max(widest, w);
     const x0 = o.align === 'start' ? box.x : box.x + (box.w - w) / 2;
-    const base = y + l.size * 0.8;
+    const base = y + l.size * (isDeva(text) ? 0.94 : 0.8);
     y += l.size * lead;
     const common = `font-family="'${face.family}', serif" font-size="${l.size.toFixed(1)}"`;
     if (!latin(l.text)) {

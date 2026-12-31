@@ -6,7 +6,7 @@ import type { Wall } from '../art/palette';
 
 export type Id = string;
 /** Everything saved has an id, when it was made and when it last changed. */
-export type Rec = { id: Id; at: number; up: number };
+export type Rec = { id: Id; at: number; up: number; /** arrived with the starter shelf */ demo?: boolean };
 
 export type Hood = 'literature' | 'history' | 'philosophy' | 'poetry' | 'mystery' | 'research';
 export const HOODS: Record<Hood, string> = { literature: 'Literature Lane', history: 'History Row', philosophy: 'Philosophers’ Walk', poetry: 'Poetry Quarter', mystery: 'Mystery Court', research: 'Research Yard' };

@@ -84,11 +84,15 @@ export const get = <K extends CollName>(c: K, id: Id | undefined): Collections[K
 function touch(c: CollName, id: Id) { snaps.delete(c); tell(c); tell(c + '/' + id); }
 
 type Fresh<T> = Omit<T, 'id' | 'at' | 'up'> & { id?: Id; at?: number };
+let hush = false;
+/** Changes made inside are kept here but not announced: used for the starter shelf. */
+export async function quietly(f: () => Promise<void> | void) { hush = true; try { await f(); } finally { hush = false; } }
+const announce = (c: Change) => { if (!hush) feeds.forEach((f) => f(c)); };
 export function put<K extends CollName>(c: K, rec: Fresh<Collections[K]>): Collections[K] {
   const now = Date.now();
   const full = { ...rec, id: rec.id ?? uid(), at: rec.at ?? now, up: now } as unknown as Collections[K];
   (mem[c] as Map<Id, Collections[K]>).set(full.id, full);
-  touch(c, full.id); queue(c + '/' + full.id, full); feeds.forEach((f) => f({ coll: c, id: full.id, rec: full }));
+  touch(c, full.id); queue(c + '/' + full.id, full); announce({ coll: c, id: full.id, rec: full });
   return full;
 }
 export function patch<K extends CollName>(c: K, id: Id, part: Partial<Collections[K]> | ((r: Collections[K]) => Partial<Collections[K]>)): Collections[K] | undefined {
@@ -96,12 +100,12 @@ export function patch<K extends CollName>(c: K, id: Id, part: Partial<Collection
   if (!old) return undefined;
   const next = { ...old, ...(typeof part === 'function' ? part(old) : part), id, up: Date.now() } as Collections[K];
   (mem[c] as Map<Id, Collections[K]>).set(id, next);
-  touch(c, id); queue(c + '/' + id, next); feeds.forEach((f) => f({ coll: c, id, rec: next }));
+  touch(c, id); queue(c + '/' + id, next); announce({ coll: c, id, rec: next });
   return next;
 }
 export function drop(c: CollName, id: Id) {
   if (!mem[c].delete(id)) return;
-  touch(c, id); queue(c + '/' + id, null); feeds.forEach((f) => f({ coll: c, id, rec: null }));
+  touch(c, id); queue(c + '/' + id, null); announce({ coll: c, id, rec: null });
 }
 /** A record that arrived from elsewhere: newer wins, and it is not announced again. */
 export function receive<K extends CollName>(c: K, id: Id, rec: Collections[K] | null, gone = Infinity) {

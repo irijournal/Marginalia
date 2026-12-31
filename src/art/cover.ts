@@ -1,6 +1,6 @@
 import { Pen, blob, ell, path, poly, rect, rng, type Pt } from './pen';
 import { isDark, legible, mix } from './color';
-import { FACES, lettering, width100, type FaceKey } from './lettering';
+import { FACES, faceFor, graphemes, isDeva, lettering, width100, type FaceKey } from './lettering';
 import { motif, starShape, type MotifColors, type MotifName } from './motifs';
 import type { ArtPalette, Wall } from './palette';
 
@@ -39,8 +39,8 @@ export function drawCover(spec: CoverSpec): string {
   if (spec.layout === 'poster') {
     const ground = wall.trim, big = mix(pal.paper, wall.trim, 0.08);
     cloth(p, W, H, wall.base, pal); void ground;
-    const face = FACES[spec.face];
-    const letters = [...spec.title.replace(/^(the|a|an)\s+/i, '').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 6)];
+    const face = FACES[faceFor(spec.title, spec.face)];
+    const letters = graphemes(spec.title.replace(/^(the|a|an)\s+/i, '').replace(/[^\p{L}\p{N}\p{M}\u200c\u200d]/gu, '')).slice(0, isDeva(spec.title) ? 4 : 6);
     const cols = letters.length <= 2 ? letters.length : 2, rows = Math.ceil(letters.length / cols), ch = (H - 104) / rows, cw = (W - 34) / cols;
     letters.forEach((l, i) => {
       const L = l.toUpperCase(), w100 = width100(L, face.family), size = Math.min(ch * 1.22, (cw / w100) * 100 * 1.04), gx = 17 + (i % cols) * cw + (cw - (w100 * size) / 100) / 2, gy = 26 + Math.floor(i / cols) * ch + ch * 0.86;
