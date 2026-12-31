@@ -1,5 +1,5 @@
 import { Pen, blob, ell, path, poly, rect, rng, type Pt } from './pen';
-import { isDark, legible, mix } from './color';
+import { contrast, isDark, legible, mix } from './color';
 import { FACES, faceFor, graphemes, isDeva, lettering, width100, type FaceKey } from './lettering';
 import { motif, starShape, type MotifColors, type MotifName } from './motifs';
 import type { ArtPalette, Wall } from './palette';
@@ -37,7 +37,7 @@ export function drawCover(spec: CoverSpec): string {
   const cx = W / 2;
 
   if (spec.layout === 'poster') {
-    const ground = wall.trim, big = mix(pal.paper, wall.trim, 0.08);
+    const ground = wall.trim, pale = mix(pal.paper, wall.trim, 0.08), big = contrast(wall.base, pale) < 1.7 ? wall.door : pale;
     cloth(p, W, H, wall.base, pal); void ground;
     const face = FACES[faceFor(spec.title, spec.face)];
     const letters = graphemes(spec.title.replace(/^(the|a|an)\s+/i, '').replace(/[^\p{L}\p{N}\p{M}\u200c\u200d]/gu, '')).slice(0, isDeva(spec.title) ? 4 : 6);

@@ -6,14 +6,13 @@ import { isPreview } from './platform';
 let lib: Promise<typeof import('pdfjs-dist')> | undefined;
 export function pdfjs() {
   lib ??= import('pdfjs-dist').then(async (m) => {
-    if (isPreview) { const w = await import('pdfjs-dist/build/pdf.worker.min.mjs?url' as any) as { default: string }; m.GlobalWorkerOptions.workerSrc = w.default; }
-    else m.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
+    m.GlobalWorkerOptions.workerSrc = new URL(isPreview ? 'pdfjs/pdf.worker.min.mjs' : '/pdfjs/pdf.worker.min.mjs', document.baseURI).href;
     return m;
   });
   return lib;
 }
 export async function openPdf(data: ArrayBuffer): Promise<PDFDocumentProxy> {
-  const m = await pdfjs(), root = isPreview ? 'pdfjs/' : '/pdfjs/', abs = new URL(root, location.href).href;
+  const m = await pdfjs(), root = isPreview ? 'pdfjs/' : '/pdfjs/', abs = new URL(root, document.baseURI).href;
   try { return await m.getDocument({ data: new Uint8Array(data), cMapUrl: abs + 'cmaps/', cMapPacked: true, standardFontDataUrl: abs + 'standard_fonts/', isEvalSupported: false } as any).promise; }
   catch (e: any) { if (e?.name === 'PasswordException') throw new Error('This PDF is locked with a password. Save an unlocked copy, then add that.'); throw new Error('This PDF could not be opened. The file may be damaged.'); }
 }

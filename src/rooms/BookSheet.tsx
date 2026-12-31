@@ -25,16 +25,16 @@ export function BookSheet({ id, onClose, start = 'about' }: { id: Id; onClose: (
   const gone = () => { const back = removeBook(b.id); onClose(); say(`${b.title} has moved out.`, { act: { t: 'Undo', go: back } }); };
   return <Sheet title={b.title} plain wide onClose={onClose}>
     <div className="grid gap-x-9 gap-y-6 md:grid-cols-[250px_1fr]">
-      <div className="grid content-start justify-items-center gap-3 pt-2"><SolidBook b={b} w={196} /><p className="hand text-center text-soft">Drag to see the spine</p></div>
+      <div className="grid content-start justify-items-center gap-3 pt-2"><SolidBook b={b} w={176} /><p className="hand text-center text-soft">Drag to see the spine</p></div>
       <div className="min-w-0">
         <div className="flex items-start gap-2 pr-10"><div className="min-w-0 flex-1"><h2 aria-hidden className="text-[2rem]">{b.title}</h2><p className="mt-1 text-lg">{b.author || 'Unknown author'}{b.year ? `, ${b.year}` : ''}</p></div></div>
         <p className="hand mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-soft">{stateWord(b)}{lengthWord(b) && <span>{lengthWord(b)}</span>}{b.demo && <Demo />}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button look="solid" icon={b.format === 'bookmark' ? 'link' : 'read'} onClick={enter} data-autofocus>{b.format === 'bookmark' ? 'Open the page' : b.state === 'unread' ? 'Start reading' : b.state === 'completed' ? 'Read again' : 'Continue reading'}</Button>
+        <div className="mt-4 flex items-center gap-1.5">
+          <Button look="solid" className="max-sm:flex-1" icon={b.format === 'bookmark' ? 'link' : 'read'} onClick={enter} data-autofocus>{b.format === 'bookmark' ? 'Open the page' : b.state === 'unread' ? 'Start reading' : b.state === 'completed' ? 'Read again' : 'Continue reading'}</Button>
           <IconButton icon="heart" label={b.fav ? 'Remove from favourites' : 'Add to favourites'} on={!!b.fav} onClick={() => patch('books', id, { fav: !b.fav })} />
           <Menu label="More for this book" items={[{ t: 'Copy the citation', icon: 'quote', go: async () => { note('cite', b.id); say((await copyText(cite(b))) ? 'Citation copied.' : 'Copying was not allowed here.'); } }, b.file ? { t: 'Save the original file', icon: 'download', go: async () => { try { const d = await loadFile(b); await saveFile((b.source.file ?? b.title) + (b.source.file ? '' : b.format === 'pdf' ? '.pdf' : '.epub'), new Blob([d])); } catch (e) { say((e as Error).message, { kind: 'warn' }); } } } : null, b.source.url ? { t: 'Open where it came from', icon: 'link', go: () => window.open(b.source.url, '_blank', 'noopener') } : null, { t: 'Export notes', icon: 'download', go: () => exportNotes(b) }, { t: 'Remove from the town', icon: 'trash', danger: true, go: gone }].filter(Boolean) as never} />
         </div>
-        <div className="mt-6 border-b border-rule"><Choice label="Section" value={tab} onChange={setTab} options={[{ v: 'about', t: 'About' }, { v: 'marks', t: 'Marks' }, { v: 'look', t: 'Cover and building' }, { v: 'details', t: 'Details' }]} /></div>
+        <div className="mt-6 -mx-1 overflow-x-auto border-b border-rule [scrollbar-width:none] *:flex-nowrap *:whitespace-nowrap"><Choice small label="Section" value={tab} onChange={setTab} options={[{ v: 'about', t: 'About' }, { v: 'marks', t: 'Marks' }, { v: 'look', t: 'Look' }, { v: 'details', t: 'Details' }]} /></div>
         <div className="pt-4">{tab === 'about' ? <About b={b} /> : tab === 'marks' ? <Marks b={b} close={onClose} /> : tab === 'look' ? <LookTab b={b} /> : <Details b={b} />}</div>
       </div>
     </div>

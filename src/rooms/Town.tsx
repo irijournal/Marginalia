@@ -31,8 +31,8 @@ export function TownViews({ className }: { className?: string }) {
 }
 
 const WIDTHS: Record<Civic, number> = { clock: 116, pavilion: 230, post: 88, garden: 274, observatory: 236, club: 232, board: 138 };
-function layout(books: Book[], theme: Theme, o: { hoods: boolean; discovery: boolean; people: boolean }): { items: Item[]; width: number } {
-  const r = rng('street' + books.length), items: Item[] = []; let x = 46;
+function layout(books: Book[], theme: Theme, o: { hoods: boolean; discovery: boolean; people: boolean; narrow?: boolean }): { items: Item[]; width: number } {
+  const r = rng('street' + books.length), items: Item[] = []; let x = o.narrow ? 26 : 46;
   const add = (i: Record<string, unknown>, w: number, gap = 10) => { items.push({ ...i, x, w } as Item); x += w + gap; };
   const civics: Civic[] = ['pavilion', 'clock', 'garden', 'post', 'observatory', 'club'], sorted = [...books].sort((a, b) => a.order - b.order); let lastHood = '' as Hood | '';
   const list = o.hoods ? (Object.keys(HOODS) as Hood[]).flatMap((h) => sorted.filter((b) => b.hood === h)) : sorted;
@@ -52,8 +52,8 @@ function layout(books: Book[], theme: Theme, o: { hoods: boolean; discovery: boo
 function Street() {
   const theme = useTheme(), prefs = usePrefs(), books = useAll('books'), [box, size] = useSize<HTMLDivElement>(), scroll = useRef<HTMLDivElement>(null), far = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<string>(), [win, setWin] = useState<[number, number]>([0, 2400]);
-  const H = size.h || 800, W = size.w || 1200, roadH = Math.round(Math.min(104, Math.max(62, H * 0.115))), k = Math.min(1.14, Math.max(0.5, (H * (W < 700 ? 0.56 : 0.62)) / 600)), groundY = roadH * 0.72;
-  const { items, width } = useMemo(() => layout(books, theme, prefs.town), [books, theme, prefs.town]);
+  const H = size.h || 800, W = size.w || 1200, roadH = Math.round(Math.min(104, Math.max(62, H * 0.115))), k = Math.min(1.14, Math.max(0.5, (H * (W < 700 ? 0.55 : 0.62)) / 600)), groundY = roadH * 0.72;
+  const { items, width } = useMemo(() => layout(books, theme, { ...prefs.town, narrow: W < 700 }), [books, theme, prefs.town, W < 700]);
   const total = Math.max(W, width * k);
   const see = useCallback(() => { const s = scroll.current; if (!s) return; box.current?.style.setProperty('--sx', String(s.scrollLeft)); const a = Math.floor((s.scrollLeft - 500) / 320) * 320, b = Math.ceil((s.scrollLeft + s.clientWidth + 700) / 320) * 320; setWin((o) => (o[0] === a && o[1] === b ? o : [a, b])); }, [box]);
   useLayoutEffect(see, [see, W, k, items]);
@@ -72,11 +72,11 @@ function Street() {
     <div ref={scroll} className="town-scroll" role="region" aria-label="Your street. Scroll sideways to walk along it.">
       <div className="street" style={{ width: total }}>
         <Road theme={theme} w={total} h={roadH} />
+        <Greeting book={book} empty={!books.length} />
         {items.map((i) => <Plot key={i.k} i={i} k={k} y={groundY} theme={theme} on={(i.x + i.w) * k > win[0] && i.x * k < win[1]} onOpen={setOpen} />)}
       </div>
     </div>
-    <Greeting book={book} empty={!books.length} />
-    <TownViews className="town-views" />
+    {W >= 700 && <TownViews className="town-views" />}
     {open && <BookSheet id={open} onClose={() => setOpen(undefined)} />}
   </div>;
 }
@@ -91,10 +91,10 @@ function Greeting({ book, empty }: { book?: Book; empty: boolean }) {
 const Sky = memo(function Sky({ theme, w, h }: { theme: Theme; w: number; h: number; style?: string }) {
   const cv = useRef<HTMLCanvasElement>(null), pal = theme.art, W = Math.min(1700, w), Hh = h * (W / w);
   useEffect(() => { if (cv.current && w > 10) paintSky(cv.current, pal, W, Hh, 'sky' + theme.seed.id); }, [pal, W, Hh, theme.seed.id, w]);
-  const air = useMemo(() => { const small = w < 700, o = orb(pal), cs = small ? [[0.02, 0.33, 180, 'c5'], [0.62, 0.24, 170, 'c2']] : [[0.4, 0.09, 250, 'c1'], [0.68, 0.2, 330, 'c5'], [0.03, 0.4, 210, 'c2'], [0.88, 0.06, 230, 'c9']]; return { o, cs: cs.map(([x, y, s, seed]) => ({ x: +x, y: +y, c: cloud(pal, String(seed), +s) })), small }; }, [pal, w]);
+  const air = useMemo(() => { const small = w < 700, o = orb(pal), cs = small ? [[0.02, 0.315, 165, 'c5'], [0.66, 0.335, 135, 'c2']] : [[0.4, 0.09, 250, 'c1'], [0.68, 0.2, 330, 'c5'], [0.03, 0.4, 210, 'c2'], [0.88, 0.06, 230, 'c9']]; return { o, cs: cs.map(([x, y, s, seed]) => ({ x: +x, y: +y, c: cloud(pal, String(seed), +s) })), small }; }, [pal, w]);
   const line = pal.skyStyle === 'paper' || theme.seed.art === 'line';
   return <><canvas ref={cv} className="town-sky" aria-hidden /><div className="town-air" aria-hidden>
-    <svg width={air.small ? 110 : 160} height={air.small ? 110 : 160} viewBox="0 0 160 160" style={{ left: air.small ? '66%' : '58%', top: air.small ? '9%' : '7%' }} dangerouslySetInnerHTML={{ __html: air.o.svg }} />
+    <svg width={air.small ? 110 : 160} height={air.small ? 110 : 160} viewBox="0 0 160 160" style={{ left: air.small ? '69%' : '58%', top: air.small ? '24.5%' : '7%' }} dangerouslySetInnerHTML={{ __html: air.o.svg }} />
     {air.cs.map(({ x, y, c }, i) => <div key={i} className="drift" style={{ '--by': `${i % 2 ? -70 : 90}px`, animationDuration: `${130 + i * 46}s` } as CSSProperties}><svg width={c.w} height={c.h} viewBox={`0 0 ${c.w} ${c.h}`} style={{ left: x * w, top: y * h, opacity: line ? 0.75 : 1 }} dangerouslySetInnerHTML={{ __html: c.svg }} /></div>)}
   </div></>;
 });
