@@ -16,6 +16,7 @@ import { openFig, useFigOpen } from './figstate';
 import { Finder } from './Finder';
 import { Parking } from './Parking';
 import { WelcomeBack } from './Gentle';
+import { Guard } from './Guard';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const room = (f: () => Promise<{ default: ComponentType<any> }>) => lazy(f);
@@ -78,7 +79,7 @@ export default function World() {
     <div className={cx('grain', sky && 'over-sky', reading && 'quiet')} style={{ '--head': '64px' } as CSSProperties}>
       <a href="#room" className="sr-only focus:not-sr-only" onClick={(e) => { e.preventDefault(); document.getElementById('room')?.focus(); }}>Skip to the page</a>
       {!reading && <Head room={route.room} onFind={() => setFinder(true)} onPark={() => setPark(true)} fig={prefs.fig.on} />}
-      <main id="room" tabIndex={-1} className="outline-none"><Suspense fallback={<div className="grid min-h-[60vh] place-items-center"><p className="hand text-lg">Turning the page…</p></div>}><Room id={route.id} sub={route.sub} key={route.room} /></Suspense></main>
+      <main id="room" tabIndex={-1} className="outline-none"><Suspense fallback={<div className="grid min-h-[60vh] place-items-center"><p className="hand text-lg">Turning the page…</p></div>}><Guard small key={route.room} onReset={() => go('town')}><Room id={route.id} sub={route.sub} /></Guard></Suspense></main>
       {!reading && <Dock room={route.room} onMore={() => setMore(true)} />}
       {more && <More onClose={() => setMore(false)} onFind={() => { setMore(false); setFinder(true); }} onPark={() => { setMore(false); setPark(true); }} />}
       {finder && <Finder onClose={() => setFinder(false)} onPark={() => { setFinder(false); setPark(true); }} />}

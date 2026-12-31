@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "library": "node scripts/build-library.mjs",
     "preview:build": "vite build --config preview/vite.config.ts",
-    "preview:dev": "vite --config preview/vite.config.ts"
+    "preview:dev": "vite --config preview/vite.config.ts",
+    "site:build": "SITE=1 vite build --config preview/vite.config.ts",
+    "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

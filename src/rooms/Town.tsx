@@ -31,11 +31,14 @@ export function TownViews({ className }: { className?: string }) {
 }
 
 const WIDTHS: Record<Civic, number> = { clock: 116, pavilion: 230, post: 88, garden: 274, observatory: 236, club: 232, board: 138 };
-function layout(books: Book[], theme: Theme, o: { hoods: boolean; discovery: boolean; people: boolean; narrow?: boolean }): { items: Item[]; width: number } {
+function layout(books: Book[], theme: Theme, o: { hoods: boolean; discovery: boolean; people: boolean; narrow?: boolean; lead?: number }): { items: Item[]; width: number } {
   const r = rng('street' + books.length), items: Item[] = []; let x = o.narrow ? 26 : 46;
   const add = (i: Record<string, unknown>, w: number, gap = 10) => { items.push({ ...i, x, w } as Item); x += w + gap; };
   const civics: Civic[] = ['pavilion', 'clock', 'garden', 'post', 'observatory', 'club'], sorted = [...books].sort((a, b) => a.order - b.order); let lastHood = '' as Hood | '';
   const list = o.hoods ? (Object.keys(HOODS) as Hood[]).flatMap((h) => sorted.filter((b) => b.hood === h)) : sorted;
+  // On a wide screen the greeting stands over trees and the pavilion, so no book is ever hidden behind it.
+  const front: (() => void)[] = [() => add({ t: 'tree', k: 'f0', seed: 'f0', blossom: true }, 132, -8), () => add({ t: 'civic', k: 'c' + civics[0], kind: civics.shift()! }, WIDTHS.pavilion, 4), () => add({ t: 'lamp', k: 'f1', seed: 'l1' }, 74, 0), () => add({ t: 'person', k: 'f2', seed: 'who2' }, 62, 2), () => add({ t: 'tree', k: 'f3', seed: 'f3' }, 132, 0), () => add({ t: 'lamp', k: 'f4', seed: 'l2' }, 74, 4), () => add({ t: 'tree', k: 'f5', seed: 'f5' }, 132, 4)];
+  for (const f of front) if (o.lead && x < o.lead) f();
   const every = Math.max(2, Math.round(list.length / 6)); let c = 0;
   list.forEach((b, i) => {
     if (o.hoods && b.hood !== lastHood) { lastHood = b.hood; if (i) add({ t: 'tree', k: 'th' + i, seed: 'h' + i }, 128, -6); items.push({ t: 'sign', k: 'sign' + b.hood, hood: b.hood, x: x + 6, w: 0 } as Item); }
@@ -53,7 +56,7 @@ function Street() {
   const theme = useTheme(), prefs = usePrefs(), books = useAll('books'), [box, size] = useSize<HTMLDivElement>(), scroll = useRef<HTMLDivElement>(null), far = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<string>(), [win, setWin] = useState<[number, number]>([0, 2400]);
   const H = size.h || 800, W = size.w || 1200, roadH = Math.round(Math.min(104, Math.max(62, H * 0.115))), k = Math.min(1.14, Math.max(0.5, (H * (W < 700 ? 0.55 : 0.62)) / 600)), groundY = roadH * 0.72;
-  const { items, width } = useMemo(() => layout(books, theme, { ...prefs.town, narrow: W < 700 }), [books, theme, prefs.town, W < 700]);
+  const { items, width } = useMemo(() => layout(books, theme, { ...prefs.town, narrow: W < 700, lead: W < 700 ? 0 : Math.round(410 / k) }), [books, theme, prefs.town, W < 700, k]);
   const total = Math.max(W, width * k);
   const see = useCallback(() => { const s = scroll.current; if (!s) return; box.current?.style.setProperty('--sx', String(s.scrollLeft)); const a = Math.floor((s.scrollLeft - 500) / 320) * 320, b = Math.ceil((s.scrollLeft + s.clientWidth + 700) / 320) * 320; setWin((o) => (o[0] === a && o[1] === b ? o : [a, b])); }, [box]);
   useLayoutEffect(see, [see, W, k, items]);
