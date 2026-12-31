@@ -6,7 +6,7 @@ export type InkPrefs = { tool: ToolChoice; colors: Partial<Record<ToolName | 'sh
 export type Prefs = {
   up: number;
   theme: string; themes: ThemeSeed[]; mode: 'theme' | 'light' | 'dark' | 'sepia';
-  look: { size: number; density: 'airy' | 'snug'; art: 'painted' | 'light' | 'line'; motion: 'system' | 'calm' | 'lively'; grain: boolean; display?: string; body?: string; hand?: string; ground: 'plain' | 'ruled' | 'dotted' | 'laid' };
+  look: { size: number; density: 'airy' | 'snug'; /** 'painted' means however the theme paints it */ art: 'painted' | 'rich' | 'light' | 'line'; motion: 'system' | 'calm' | 'lively'; grain: boolean; display?: string; body?: string; hand?: string; ground: 'plain' | 'ruled' | 'dotted' | 'laid' };
   town: { view: 'town' | 'shelf' | 'catalogue'; hoods: boolean; discovery: boolean; people: boolean; sky?: string; seenDiscovery?: string };
   reading: { face: string; size: number; lead: number; width: number; spread: 'auto' | 'one' | 'two'; /** pages that turn, or one long page that scrolls */ flow: 'pages' | 'scroll'; paper: 'theme' | 'white' | 'cream' | 'sepia' | 'dark'; turn: boolean; justify: boolean; left: boolean; right: boolean; view: 'original' | 'annotated' | 'writing'; pageNumbers: boolean; ruler: boolean; /** PDFs on a small screen: leave the white edges off the sides */ trim: boolean };
   poetry: { face: string; size: number; lead: number; align: 'left' | 'centre'; focus: boolean; numbers: boolean };

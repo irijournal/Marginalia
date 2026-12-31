@@ -3,7 +3,7 @@ import { contrast, ensure, isDark, legible, mix } from '../art/color';
 
 /** The handful of choices a theme is made from. Everything else is worked out from these. */
 export type ThemeSeed = {
-  id: string; name: string; own?: boolean;
+  id: string; name: string; own?: boolean; /** goes up each time you change one of your own */ rev?: number;
   ground: string; paper: string; ink: string; accent: string; second: string; lamp: string;
   sky: string[]; skyStyle: SkyStyle; orb: 'sun' | 'moon'; orbColor: string;
   walls: (Wall | string)[]; leaf: string[]; bloom: string[]; road: string; pavement: string;
@@ -126,6 +126,13 @@ export function buildTheme(seed: ThemeSeed, mode: 'theme' | 'light' | 'dark' | '
   return { seed, ui, art, dark };
 }
 export const findTheme = (id: string, own: ThemeSeed[] = []): ThemeSeed => own.find((t) => t.id === id) ?? THEMES.find((t) => t.id === id) ?? THEMES[0];
+
+/** A theme with your own habits laid over it: how much paint, and what the sky does. The drawings are kept by name, so the name changes with them. */
+export function dressed(seed: ThemeSeed, art: 'painted' | 'rich' | 'light' | 'line' = 'painted', sky?: string): ThemeSeed {
+  const kind = art === 'painted' ? seed.art : art === 'rich' ? 'painted' : art, style = (sky as SkyStyle | undefined) ?? seed.skyStyle, id = seed.id + (seed.rev ? '.' + seed.rev : '') + (kind !== seed.art ? '~' + kind : '') + (style !== seed.skyStyle ? '~' + style : '');
+  if (id === seed.id) return seed; const thin = kind !== seed.art && (kind === 'line' ? 0.7 : kind === 'light' ? 0.34 : 0), pale = isDark(seed.paper) ? seed.ink : seed.paper;
+  return { ...seed, id, art: kind, skyStyle: style, walls: thin ? seed.walls.map((w) => mix(typeof w === 'string' ? w : w.base, pale, thin)) : seed.walls };
+}
 
 /** Paper for the reading page, which may differ from the room around it. */
 export function readingPaper(kind: string, t: Theme): { paper: string; ink: string; soft: string; rule: string; dark: boolean } {

@@ -1,6 +1,6 @@
 'use client';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from 'react';
-import { buildTheme, findTheme, type Theme } from '../lib/themes';
+import { buildTheme, dressed, findTheme, type Theme } from '../lib/themes';
 import { all, flushNow, isDurable, openStore, patch, put, setPrefs, useAll, usePrefs, useSaved, get } from '../lib/store';
 import { go, href, useRoute, wireRouter, type Room } from '../lib/router';
 import { lookAround } from '../lib/platform';
@@ -61,7 +61,7 @@ function useThemeVars(t: Theme, p: ReturnType<typeof usePrefs>) {
 }
 
 export default function World() {
-  const prefs = usePrefs(), route = useRoute(), theme = useMemo(() => buildTheme(findTheme(prefs.theme, prefs.themes), prefs.mode), [prefs.theme, prefs.themes, prefs.mode]);
+  const prefs = usePrefs(), route = useRoute(), theme = useMemo(() => buildTheme(dressed(findTheme(prefs.theme, prefs.themes), prefs.look.art, prefs.town.sky), prefs.mode), [prefs.theme, prefs.themes, prefs.mode, prefs.look.art, prefs.town.sky]);
   const [ready, setReady] = useState(false), [finder, setFinder] = useState(false), [more, setMore] = useState(false), [park, setPark] = useState(false), fig = useFigOpen();
   useThemeVars(theme, prefs);
   useEffect(() => {
