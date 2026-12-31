@@ -39,7 +39,7 @@ export async function clipPdf(s: Scene, loop: V[], folio: (n: number) => string)
     const t = await pages.text(geo.shown[i]), runs: [number, number][] = []; for (const m of t.s.matchAll(/\S+/g)) { const a = m.index!, z = a + m[0].length, r = rectsOf(t, a, z)[0]; if (!r || !inside(loop, geo.px[i] + (r.x + r.w / 2) * geo.k, geo.py[i] + (r.y + r.h / 2) * geo.k)) continue; const l = runs[runs.length - 1]; if (l && !t.s.slice(l[1], a).trim()) l[1] = z; else runs.push([a, z]); if (!first) first = { n: geo.shown[i], a }; }
     if (runs.length) said.push(runs.map(([a, z]) => clean(t.s.slice(a, z))).join(' … '));
   }
-  const n = first?.n ?? geo.shown[geo.cols === 2 && x + w / 2 > geo.px[1] ? 1 : 0]; return { text: said.join('\n'), a: { page: n }, box: { x: cut.x, y: cut.y, w: cut.w, h: cut.h }, where: `page ${folio(n)}`, folio: folio(n), clip: { src: cut.src, w: cut.w, h: cut.h } };
+  const n = first?.n ?? geo.shown[geo.cols === 2 ? (x + w / 2 > geo.px[1] ? 1 : 0) : Math.max(0, geo.shown.findIndex((_, i) => y + h / 2 < geo.py[i] + geo.sizes[i].h * geo.k))]; return { text: said.join('\n'), a: { page: n }, box: { x: cut.x, y: cut.y, w: cut.w, h: cut.h }, where: `page ${folio(n)}`, folio: folio(n), clip: { src: cut.src, w: cut.w, h: cut.h } };
 }
 
 /** One page lying flat, with only as much paper beside it as its notes need. */

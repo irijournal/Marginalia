@@ -11,8 +11,11 @@ export type Geo = {
   top: number; pageH: number; xs: number[]; paperW: number; paperH: number; ml: number; mr: number;
   /** on a phone the margins lie just off the screen, this far to each side */
   extra: number; openL: boolean; openR: boolean;
+  /** the whole chapter is one long page */
+  scroll?: boolean;
 };
-export function geometry(W: number, H: number, r: Prefs['reading'], writing: boolean): Geo {
+export function geometry(W: number, H: number, r: Prefs['reading'], writing: boolean, /** how tall the chapter came out, when it scrolls */ tall = 0): Geo {
+  if (r.flow === 'scroll') { const g = geometry(W, H, { ...r, flow: 'pages', spread: 'one' }, writing), pageH = Math.max(tall, g.lh * 4), top = g.phone ? 46 : g.top; return { ...g, scroll: true, top, pageH, paperH: Math.max(top + pageH + Math.round(g.lh * 1.6), g.phone ? 0 : H - 150) }; }
   const font = r.size, lh = Math.round(font * r.lead), k = font / 20;
   if (W < 760) {
     const pad = Math.round(Math.max(18, Math.min(28, W * 0.058))), colW = W - pad * 2, extra = Math.max(70, Math.round(font * 7) - pad), top = 34, foot = 60, rows = Math.max(4, Math.floor((H - top - foot) / lh));
@@ -71,11 +74,14 @@ export class Sheet {
   /** The first block that reaches a column. */
   private from(col: number): number { let lo = 0, hi = this.els.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (this.span(m).z >= col) hi = m; else lo = m + 1; } return lo; }
   first(page: number): { b: number; o: number } { const c = page * this.geo.cols, b = this.from(c); if (this.span(b).a >= c) return { b, o: 0 }; const o = this.seek(b, (r) => r.col >= c); return { b, o: Math.min(o, Math.max(0, this.len(b) - 1)) }; }
-  /** Every line of text in a column, top to bottom. */
-  lines(col: number): (R & { b: number })[] {
-    const out: (R & { b: number })[] = []; for (let b = this.from(col); b < this.els.length; b++) { if (this.span(b).a > col) break; for (const r of rangeRects(this.els, { b, o: 0 }, { b, o: 1e9 })) { const q = this.own(r); if (q.h < 3 || this.col(q.x) !== col) continue; const l = out[out.length - 1]; if (l && l.b === b && Math.abs(l.y + l.h / 2 - q.y - q.h / 2) < Math.max(l.h, q.h) * 0.45) { const x = Math.min(l.x, q.x), y = Math.min(l.y, q.y); l.w = Math.max(l.x + l.w, q.x + q.w) - x; l.h = Math.max(l.y + l.h, q.y + q.h) - y; l.x = x; l.y = y; } else out.push({ ...q, b }); } } return out;
+  /** On one long page: the first block that ends below a height, and the first letter there. */
+  private fromY(y: number): number { let lo = 0, hi = this.els.length - 1; while (lo < hi) { const m = (lo + hi) >> 1, r = this.own(this.els[m].getBoundingClientRect()); if (r.y + r.h > y) hi = m; else lo = m + 1; } return lo; }
+  below(y: number): { b: number; o: number } { const b = this.fromY(y); if (this.own(this.els[b].getBoundingClientRect()).y >= y) return { b, o: 0 }; return { b, o: Math.min(this.seek(b, (r) => r.y + r.h / 2 >= y), Math.max(0, this.len(b) - 1)) }; }
+  /** Every line of text in a column, top to bottom, or only those near a height. */
+  lines(col: number, y0?: number, y1 = Infinity): (R & { b: number })[] {
+    const out: (R & { b: number })[] = []; for (let b = y0 === undefined ? this.from(col) : this.fromY(y0); b < this.els.length; b++) { if (y0 === undefined ? this.span(b).a > col : this.own(this.els[b].getBoundingClientRect()).y > y1) break; for (const r of rangeRects(this.els, { b, o: 0 }, { b, o: 1e9 })) { const q = this.own(r); if (q.h < 3 || this.col(q.x) !== col) continue; const l = out[out.length - 1]; if (l && l.b === b && Math.abs(l.y + l.h / 2 - q.y - q.h / 2) < Math.max(l.h, q.h) * 0.45) { const x = Math.min(l.x, q.x), y = Math.min(l.y, q.y); l.w = Math.max(l.x + l.w, q.x + q.w) - x; l.h = Math.max(l.y + l.h, q.y + q.h) - y; l.x = x; l.y = y; } else out.push({ ...q, b }); } } return out;
   }
-  near(col: number, y: number): (R & { b: number }) | null { let best: (R & { b: number }) | null = null, d = Infinity; for (const l of this.lines(col)) { const e = Math.max(0, l.y - y, y - l.y - l.h) + Math.abs(l.y + l.h / 2 - y) * 0.01; if (e < d) { d = e; best = l; } } return best; }
+  near(col: number, y: number): (R & { b: number }) | null { let best: (R & { b: number }) | null = null, d = Infinity; const close = this.geo.scroll ? this.lines(col, y - 240, y + 240) : this.lines(col); for (const l of close.length ? close : this.lines(col, y - 4000, y + 4000)) { const e = Math.max(0, l.y - y, y - l.y - l.h) + Math.abs(l.y + l.h / 2 - y) * 0.01; if (e < d) { d = e; best = l; } } return best; }
   /** The start of a line, and the character nearest a point on it. */
   head(l: R & { b: number }, col: number): number { const mid = l.y + l.h * 0.3; return this.seek(l.b, (r) => r.col > col || (r.col === col && r.y + r.h / 2 >= mid)); }
   at(col: number, x: number, y: number): { b: number; o: number; line: R } | null {

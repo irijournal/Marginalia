@@ -15,7 +15,7 @@ export const colorFor = (ink: InkPrefs, tool: ToolChoice) => ink.colors[tool as 
 const HELD: ToolName = 'pencil';
 
 type Props = {
-  w: number; h: number; items: Placed[]; writing: boolean; tool: ToolChoice; paper: string; dark: boolean; unit: number; pageKey?: string; className?: string; hide?: boolean; printed?: boolean;
+  w: number; h: number; /** on a very long page, the stretch of it that is near the screen */ win?: { y: number; h: number }; items: Placed[]; writing: boolean; tool: ToolChoice; paper: string; dark: boolean; unit: number; pageKey?: string; className?: string; hide?: boolean; printed?: boolean;
   under?: (c: CanvasRenderingContext2D) => void; over?: (c: CanvasRenderingContext2D) => void; children?: ReactNode;
   onStroke: (s: Stroke) => void; onEdit: (e: Edit) => void; onTextAt?: (x: number, y: number) => void; onClip?: (loop: V[]) => void; onTwo?: (t: Two) => void;
 };
@@ -24,19 +24,20 @@ const NONE: Placed[] = [];
  * Three sheets of tracing paper: highlighter goes beneath the words, everything else above
  * them, and the stroke being drawn at this moment has a sheet to itself so it keeps up with the hand.
  */
-export function InkLayer({ w, h, items, writing, tool, paper, dark, unit, pageKey, className, hide, printed, under, over, children, onStroke, onEdit, onTextAt, onClip, onTwo }: Props) {
+export function InkLayer({ w, h, win, items, writing, tool, paper, dark, unit, pageKey, className, hide, printed, under, over, children, onStroke, onEdit, onTextAt, onClip, onTwo }: Props) {
   const ink = usePrefs().ink, lo = useRef<HTMLCanvasElement>(null), hi = useRef<HTMLCanvasElement>(null), wet = useRef<HTMLCanvasElement>(null), shown = hide ? NONE : items;
   const [sel, setSel] = useState<{ ids: Map<Id, Set<number>>; box: Box; dx: number; dy: number } | null>(null), live = useRef<Edit | null>(null);
-  const dpr = typeof devicePixelRatio === 'number' ? Math.min(2, Math.max(1, devicePixelRatio), Math.sqrt(7e6 / Math.max(1, w * h))) : 1;
-  const ready = (c: HTMLCanvasElement | null, clear = true) => { if (!c) return null; const W = Math.round(w * dpr), H = Math.round(h * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); if (clear) g.clearRect(0, 0, w, h); return g; };
+  const oy = win?.y ?? 0, wh = win?.h ?? h, dpr = typeof devicePixelRatio === 'number' ? Math.min(2, Math.max(1, devicePixelRatio), Math.sqrt((win ? 3.6e6 : 7e6) / Math.max(1, w * wh))) : 1;
+  /* A sheet with nothing on it is folded away to no size at all, which keeps small phones light. */
+  const ready = (c: HTMLCanvasElement | null, need = true) => { if (!c) return null; const W = need ? Math.round(w * dpr) : 0, H = need ? Math.round(wh * dpr) : 0; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, -oy * dpr); g.clearRect(0, oy, w, wh); return g; }, readyRef = useRef(ready), top = useRef(oy); readyRef.current = ready; top.current = oy;
   const paint = useCallback(() => {
-    const a = ready(lo.current), b = ready(hi.current); if (!a || !b) return; if (!hide) under?.(a);
+    const has = (soft: boolean) => shown.some((it) => it.strokes.some((s) => (s.tool === 'highlighter') === soft)), a = ready(lo.current, (!hide && !!under) || has(true)), b = ready(hi.current, (!hide && !!over) || has(false)); if (!a || !b) return; if (!hide) under?.(a);
     for (const it of shown) { const list = live.current?.get(it.id) ?? it.strokes, held = sel?.ids.get(it.id); for (const g of [a, b]) { g.save(); g.translate(it.x, it.y); g.scale(it.k, it.k); } list.forEach((s, i) => { const g = s.tool === 'highlighter' ? a : b; if (held?.has(i)) { g.save(); g.translate(sel!.dx / it.k, sel!.dy / it.k); drawStroke(g, s, paper); g.restore(); } else drawStroke(g, s, paper); }); a.restore(); b.restore(); }
     if (!hide) over?.(b);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, under, over, w, h, dpr, paper, hide, sel]);
+  }, [shown, under, over, w, oy, wh, dpr, paper, hide, sel]);
   const paintRef = useRef(paint); paintRef.current = paint;
-  useLayoutEffect(() => { paint(); ready(wet.current); if (sel) outlineSel(); });
+  useLayoutEffect(() => { paint(); ready(wet.current, writing || !!sel); if (sel) outlineSel(); });
   useEffect(() => { setSel(null); live.current = null; }, [pageKey, tool, writing]);
 
   const outlineSel = (g = ready(wet.current)) => { if (!g || !sel) return; const b = sel.box; g.save(); g.translate(sel.dx, sel.dy); g.setLineDash([6, 5]); g.strokeStyle = dark ? '#f4ecd8' : '#1b1b2a'; g.lineWidth = 1.3; g.strokeRect(b.x0 - 9, b.y0 - 9, b.x1 - b.x0 + 18, b.y1 - b.y0 + 18); g.restore(); };
@@ -46,10 +47,10 @@ export function InkLayer({ w, h, items, writing, tool, paper, dark, unit, pageKe
   useEffect(() => {
     const c = wet.current; if (!c || !writing) return;
     const fingers = new Map<number, [number, number]>(); let on: { id: number; pts: number[]; from: V; t: number } | null = null, two: { d: number; x: number; y: number } | null = null, lastPen = 0, moved: { x: number; y: number; dx: number; dy: number } | null = null, raf = 0;
-    const at = (e: PointerEvent): V => { const r = c.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * c.clientWidth, ((e.clientY - r.top) / r.height) * c.clientHeight]; };
+    const at = (e: PointerEvent): V => { const r = c.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * c.clientWidth, ((e.clientY - r.top) / r.height) * c.clientHeight + top.current]; };
     /* A stylus knows how hard it is pressed. For a finger or a mouse, a quick line is a light one. */
     let sp = 0.6, spT = 0; const force = (e: PointerEvent, dist = 0) => { if (e.pointerType === 'pen' && e.pressure > 0) return Math.max(0.08, Math.min(1, e.pressure * 1.15 + 0.06)); const dt = Math.max(1, e.timeStamp - spT); spT = e.timeStamp; if (!dist) return (sp = 0.6); sp += (Math.max(0.36, Math.min(0.74, 0.76 - (dist / dt) * 0.26)) - sp) * 0.28; return sp; };
-    const g = () => ready(c)!; const now = () => st.current;
+    const g = () => readyRef.current(c)!; const now = () => st.current;
     const mine = (tool: ToolChoice): Stroke => { const { ink, unit } = now(), t = tool === 'shape' ? HELD : (tool as ToolName); return { tool: t, color: colorFor(ink, tool), w: (tool === 'shape' ? 2.1 : ink.widths[t]) * unit, o: ink.opacity[t], pts: on!.pts, ...(tool === 'shape' && { shape: ink.shape }) }; };
     const draw = () => { raf = 0; if (!on) return; const { tool, unit, ink } = now(), k = g(); if (tool === 'lasso' || tool === 'clip') { k.setLineDash([5, 5]); k.lineWidth = 1.6; k.strokeStyle = dark ? '#f4ecd8' : '#1b1b2a'; k.beginPath(); if (tool === 'clip' && ink.clip !== 'lasso') cutter(ink.clip, on.pts).forEach((q, i) => k[i ? 'lineTo' : 'moveTo'](q[0], q[1])); else for (let i = 0; i < on.pts.length; i += 3) k[i ? 'lineTo' : 'moveTo'](on.pts[i], on.pts[i + 1]); if (tool === 'clip') { k.closePath(); k.fillStyle = 'rgba(255,190,80,.16)'; k.fill(); } k.stroke(); } else if (tool === 'eraser') { const p = on.pts; k.beginPath(); k.arc(p[p.length - 3], p[p.length - 2], 9 * Math.max(1, unit), 0, 7); k.lineWidth = 1.4; k.strokeStyle = dark ? '#f4ecd8' : '#1b1b2a'; k.stroke(); } else drawStroke(k, mine(tool), paper, true); };
     const soon = () => { if (!raf) raf = requestAnimationFrame(draw); };
@@ -91,8 +92,8 @@ export function InkLayer({ w, h, items, writing, tool, paper, dark, unit, pageKe
     return () => { cancelAnimationFrame(raf); c.removeEventListener('pointerdown', down); c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', lost); c.removeEventListener('touchstart', stop); c.removeEventListener('contextmenu', stop); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [writing, paper, dark, w, h]);
-  const size = { width: w, height: h };
-  return <div className={cx('ink', className)} style={size}>
+  const size = { width: w, height: wh, top: oy };
+  return <div className={cx('ink', className)} style={{ width: w, height: h }}>
     <canvas ref={lo} className={cx('ink-under', printed && 'ink-multiply')} style={size} aria-hidden />{children}<canvas ref={hi} className="ink-over" style={size} aria-hidden />
     <canvas ref={wet} className={cx('ink-wet', writing && tool !== 'hand' && 'ink-live', tool === 'eraser' && 'ink-erase')} style={size} aria-label={writing ? 'Writing surface' : undefined} aria-hidden={!writing} />
     {sel && <div className="ink-pick" style={{ left: Math.max(6, Math.min(w - 142, sel.box.x0 + sel.dx - 8)), top: Math.max(4, sel.box.y0 + sel.dy - 62) }}><IconButton icon="drop" label="Use this colour" size={19} onClick={() => lift((s) => ({ ...s, color: colorFor(ink, s.tool === 'highlighter' ? 'highlighter' : 'coloured') }))} /><IconButton icon="layers" label="Duplicate" size={19} onClick={() => lift((s, k) => [s, shift(s, 14 / k, 14 / k)])} /><IconButton icon="trash" label="Delete" size={19} onClick={() => { lift(() => null); setSel(null); }} /></div>}

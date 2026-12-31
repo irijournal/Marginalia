@@ -56,6 +56,7 @@ export function TypeSheet({ d, e, phone }: { d: Desk; e: Engine; phone: boolean 
   const r = d.reading, set = d.setReading, t = useTheme(), flow = e.kind === 'flow';
   return <Sheet title="How the page looks" side={phone ? 'centre' : 'right'} onClose={() => d.setPanel(null)}><div className="stack">
     <div className="papers" role="radiogroup" aria-label="Paper">{PAPERS.map((p) => { const [bg, ink] = CHIP[p.v] ?? [t.ui.paper, t.ui.ink]; return <button key={p.v} type="button" role="radio" aria-checked={r.paper === p.v} className={cx(r.paper === p.v && 'on')} style={{ background: bg, color: ink }} onClick={() => set({ paper: p.v })}>{p.t}</button>; })}</div>
+    <Field label="Moving through the book"><Choice small label="Moving through the book" value={r.flow} onChange={(f) => set({ flow: f })} options={[{ v: 'pages', t: 'Turn pages', icon: 'read' }, { v: 'scroll', t: 'Scroll', icon: 'down' }]} /></Field>
     {flow && <>
       <div className="sizer"><button type="button" aria-label="Smaller letters" disabled={r.size <= 13} onClick={() => set({ size: Math.max(13, r.size - 1) })}><span className="text-[1rem]">A</span></button><output aria-live="polite">{r.size}</output><button type="button" aria-label="Larger letters" disabled={r.size >= 36} onClick={() => set({ size: Math.min(36, r.size + 1) })}><span className="text-[1.7rem]">A</span></button></div>
       <Field label="Typeface"><Select value={r.face} onChange={(face) => set({ face })} options={BODY_FACES.map((f) => ({ v: f, t: f === 'OpenDyslexic' ? 'OpenDyslexic, for dyslexic readers' : f === 'Atkinson Hyperlegible' ? 'Atkinson Hyperlegible, very clear' : f }))} /></Field>
@@ -63,12 +64,12 @@ export function TypeSheet({ d, e, phone }: { d: Desk; e: Engine; phone: boolean 
       {!phone && <Slider label="Line length" min={22} max={44} step={1} value={r.width} onChange={(width) => set({ width })} />}
     </>}
     {e.zoom && <Slider label="How close" min={1} max={e.zoom.max} step={0.05} value={e.zoom.z} onChange={e.zoom.set} show={(v) => Math.round(v * 100) + '%'} />}
-    {!phone && <Field label="Pages side by side"><Choice small label="Pages side by side" value={r.spread} onChange={(spread) => set({ spread })} options={[{ v: 'auto', t: 'When there is room' }, { v: 'one', t: 'One' }, { v: 'two', t: 'Two' }]} /></Field>}
+    {!phone && r.flow !== 'scroll' && <Field label="Pages side by side"><Choice small label="Pages side by side" value={r.spread} onChange={(spread) => set({ spread })} options={[{ v: 'auto', t: 'When there is room' }, { v: 'one', t: 'One' }, { v: 'two', t: 'Two' }]} /></Field>}
     <Field label="My marks"><Choice small label="My marks" value={d.view} onChange={(v) => { d.setView(v); if (v === 'writing') d.setPanel(null); }} options={[{ v: 'original', t: 'Hidden' }, { v: 'annotated', t: 'Shown' }, { v: 'writing', t: 'Writing' }]} /></Field>
     <div className="grid sm:grid-cols-2">
       {!phone && <><Toggle label="Wide left margin" on={r.left} onChange={(left) => set({ left })} /><Toggle label="Wide right margin" on={r.right} onChange={(right) => set({ right })} /></>}
-      {flow && <><Toggle label="Reading guide" hint="Shows four lines at a time." on={r.ruler} onChange={(ruler) => set({ ruler })} /><Toggle label="Even right edge" on={r.justify} onChange={(justify) => set({ justify })} /></>}
-      {!flow && phone && <Toggle label="Trim the white edges" hint="Makes the words as large as the screen allows." on={r.trim !== false} onChange={(trim) => set({ trim })} />}<Toggle label="Page numbers" on={r.pageNumbers} onChange={(pageNumbers) => set({ pageNumbers })} /><Toggle label="Pages turn" hint="Lifts each sheet away." on={r.turn} onChange={(turn) => set({ turn })} />
+      {flow && <>{r.flow !== 'scroll' && <Toggle label="Reading guide" hint="Shows four lines at a time." on={r.ruler} onChange={(ruler) => set({ ruler })} />}<Toggle label="Even right edge" on={r.justify} onChange={(justify) => set({ justify })} /></>}
+      {!flow && phone && <Toggle label="Trim the white edges" hint="Makes the words as large as the screen allows." on={r.trim !== false} onChange={(trim) => set({ trim })} />}<Toggle label="Page numbers" on={r.pageNumbers} onChange={(pageNumbers) => set({ pageNumbers })} />{r.flow !== 'scroll' && <Toggle label="Pages turn" hint="Lifts each sheet away." on={r.turn} onChange={(turn) => set({ turn })} />}
     </div>
   </div></Sheet>;
 }

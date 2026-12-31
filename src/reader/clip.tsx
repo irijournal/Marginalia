@@ -17,12 +17,13 @@ import { markColor, type Picked } from './desk';
  * together, so a clipping or an exported page is the page itself and not a guess at it.
  */
 export type Look = { paper: string; ink: string; soft: string; rule: string; dark: boolean };
-export type Scene = { book: Book; flow: Flow; ch: number; page: number; geo: Geo; look: Look; marks: Mark[]; el: HTMLElement; bare?: boolean };
+export type Scene = { book: Book; flow: Flow; ch: number; page: number; geo: Geo; look: Look; marks: Mark[]; el: HTMLElement; bare?: boolean; /** only words between these heights matter */ only?: [number, number]; /** where the reader is, when the page on screen is not a page that could be printed */ at?: { b: number; o: number } };
 type Word = { x: string; r: R; b: number; o: number };
 
 function words(s: Scene, sheet: Sheet, each: (w: string, at: R & { col: number }, by: HTMLElement, b: number, o: number) => void, picture: (i: HTMLImageElement, at: R & { col: number }) => void, rule: (at: R & { col: number }) => void) {
   const c0 = s.page * s.geo.cols, here = (c: number) => c >= c0 && c < c0 + s.geo.cols, r = document.createRange();
   for (const el of Array.from(s.el.children) as HTMLElement[]) {
+    if (s.only) { const q = sheet.own(el.getBoundingClientRect()); if (q.y + q.h < s.only[0] || q.y > s.only[1]) continue; }
     const box = Array.from(el.getClientRects()).map((q) => { const o = sheet.own(q); return { ...o, col: sheet.col(o.x) }; }); if (!box.length || !box.some((q) => here(q.col)) && !(box[0].col < c0 && box[box.length - 1].col >= c0)) continue;
     if (el instanceof HTMLImageElement) { picture(el, box[0]); continue; } if (el.classList.contains('t-hr')) { rule(box[0]); continue; }
     const b = el.dataset.b === undefined ? -1 : +el.dataset.b, walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let at = 0;
@@ -69,7 +70,7 @@ export function cutOut(loop: V[], draw: (g: CanvasRenderingContext2D) => void): 
   const [c, g] = board(w, h, Math.min(2.5, 1600 / Math.max(w, h))); g.translate(-x, -y); g.beginPath(); loop.forEach((p, i) => { const q = loop[(i + 1) % loop.length], m: V = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (!i) g.moveTo(...m); else g.quadraticCurveTo(p[0], p[1], ...m); }); g.closePath(); g.clip(); draw(g); return { src: c.toDataURL('image/png'), w: Math.round(w), h: Math.round(h), x, y };
 }
 export async function clipFlow(s: Scene, loop: V[]): Promise<Picked | null> {
-  const sheet = new Sheet(s.el, s.geo); let all: Word[] = []; const c = cutOut(loop, (g) => { all = paint(g, s, sheet); }); if (!c) return null;
+  const sheet = new Sheet(s.el, s.geo); let all: Word[] = []; if (s.geo.scroll) { const ys = loop.map((p) => p[1] - s.geo.top); s = { ...s, only: [Math.min(...ys) - 40, Math.max(...ys) + 40] }; } const c = cutOut(loop, (g) => { all = paint(g, s, sheet); }); if (!c) return null;
   const kept = all.map((w, i) => ({ w, i })).filter(({ w }) => w.b >= 0 && inside(loop, w.r.x + w.r.w / 2, w.r.y + w.r.h / 2)); let text = '';
   kept.forEach(({ w, i }, k) => { const was = kept[k - 1]; text += !was ? w.x : was.i + 1 === i ? (was.w.b !== w.b ? '\n' : ' ') + w.x : ' … ' + w.x; });
   const a = kept[0]?.w, z = kept[kept.length - 1]?.w, ch = s.flow.chapters[s.ch]; if (a && z && !text.includes(' … ')) text = cut(ch.blocks, { b: a.b, o: a.o }, { b: z.b, o: z.o + z.x.length });
@@ -79,12 +80,12 @@ export async function clipFlow(s: Scene, loop: V[]): Promise<Picked | null> {
 
 /** Lays a chapter out again, out of sight, so pages that are not on the desk can be drawn too. */
 async function behind(s: Scene, ch: number): Promise<{ el: HTMLElement; done: () => void }> {
-  const host = s.el.closest('.reader')!.cloneNode(false) as HTMLElement, el = s.el.cloneNode(false) as HTMLElement; host.removeAttribute('role'); host.setAttribute('aria-hidden', 'true'); host.style.cssText += ';position:fixed;inset:auto;left:-20000px;top:0;visibility:hidden;pointer-events:none'; el.style.transform = 'none'; host.append(el); document.body.append(host);
+  const host = s.el.closest('.reader')!.cloneNode(false) as HTMLElement, el = s.el.cloneNode(false) as HTMLElement; host.removeAttribute('role'); host.setAttribute('aria-hidden', 'true'); host.style.cssText += ';position:fixed;inset:auto;left:-20000px;top:0;visibility:hidden;pointer-events:none'; el.style.transform = 'none'; el.style.width = `${s.geo.cols * s.geo.colW + (s.geo.cols - 1) * s.geo.gap}px`; el.style.height = s.geo.pageH + 'px'; el.style.columnWidth = s.geo.colW + 'px'; el.style.columnGap = s.geo.gap + 'px'; host.append(el); document.body.append(host);
   const c = s.flow.chapters[ch], root = createRoot(el); flushSync(() => root.render(<FlowText chapter={c} title={!c.title.endsWith(', continued')} onImage={() => {}} />)); await Promise.all(Array.from(el.querySelectorAll('img')).map((i) => i.decode().catch(() => {}))); return { el, done: () => { root.unmount(); host.remove(); } };
 }
 export const tidy = (t: string) => t.replace(/[^\p{L}\p{N} ,'’-]/gu, '').trim().slice(0, 90);
 export async function exportFlow(how: 'png' | 'pdf' | 'all', s: Scene, tell: (t: string) => void) {
-  const title = s.flow.chapters[s.ch].title; if (how === 'png') { const [c, g] = board(s.geo.paperW, s.geo.paperH, 2.4); paint(g, s); const ok = await saveFile(tidy(`${s.book.title}, ${title}`) + '.png', await pngOf(c), 'image/png'); if (!ok) throw new Error('This browser would not save the file.'); return; }
+  const title = s.flow.chapters[s.ch].title; if (how === 'png') { const [c, g] = board(s.geo.paperW, s.geo.paperH, 2.4); if (s.at) { const { el, done } = await behind(s, s.ch); try { const sheet = new Sheet(el, s.geo); paint(g, { ...s, el, page: sheet.pageOf(s.at.b, s.at.o) }, sheet); } finally { done(); } } else paint(g, s); const ok = await saveFile(tidy(`${s.book.title}, ${title}`) + '.png', await pngOf(c), 'image/png'); if (!ok) throw new Error('This browser would not save the file.'); return; }
   const { PDFDocument } = await import('pdf-lib'), doc = await PDFDocument.create(); doc.setTitle(`${s.book.title}, annotated`); doc.setAuthor(s.book.author || 'Unknown'); const chs = [...new Set(s.marks.flatMap((m) => (m.kind !== 'bookmark' && 'ch' in m.a ? [m.a.ch] : [])))].sort((a, b) => a - b); let n = 0;
   for (const ch of chs) {
     const { el, done } = await behind(s, ch); try { const sheet = new Sheet(el, s.geo), spots = spotsOf(s.marks.filter((m) => 'ch' in m.a && m.a.ch === ch), s.flow.chapters[ch], sheet), pages = [...new Set(spots.flatMap((q) => [q.col, ...(q.rects ?? []).map((r) => r.col)]).map((c) => Math.floor(c / s.geo.cols)))].sort((a, b) => a - b);

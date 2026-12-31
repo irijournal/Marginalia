@@ -8,7 +8,7 @@ export type Prefs = {
   theme: string; themes: ThemeSeed[]; mode: 'theme' | 'light' | 'dark' | 'sepia';
   look: { size: number; density: 'airy' | 'snug'; art: 'painted' | 'light' | 'line'; motion: 'system' | 'calm' | 'lively'; grain: boolean; display?: string; body?: string; hand?: string; ground: 'plain' | 'ruled' | 'dotted' | 'laid' };
   town: { view: 'town' | 'shelf' | 'catalogue'; hoods: boolean; discovery: boolean; people: boolean; sky?: string; seenDiscovery?: string };
-  reading: { face: string; size: number; lead: number; width: number; spread: 'auto' | 'one' | 'two'; paper: 'theme' | 'white' | 'cream' | 'sepia' | 'dark'; turn: boolean; justify: boolean; left: boolean; right: boolean; view: 'original' | 'annotated' | 'writing'; pageNumbers: boolean; ruler: boolean; /** PDFs on a small screen: leave the white edges off the sides */ trim: boolean };
+  reading: { face: string; size: number; lead: number; width: number; spread: 'auto' | 'one' | 'two'; /** pages that turn, or one long page that scrolls */ flow: 'pages' | 'scroll'; paper: 'theme' | 'white' | 'cream' | 'sepia' | 'dark'; turn: boolean; justify: boolean; left: boolean; right: boolean; view: 'original' | 'annotated' | 'writing'; pageNumbers: boolean; ruler: boolean; /** PDFs on a small screen: leave the white edges off the sides */ trim: boolean };
   poetry: { face: string; size: number; lead: number; align: 'left' | 'centre'; focus: boolean; numbers: boolean };
   ink: InkPrefs;
   voice: { rate: number; name?: string };
@@ -34,7 +34,7 @@ export const DEFAULT_PREFS: Prefs = {
   up: 0, theme: 'blue-storybook', themes: [], mode: 'theme',
   look: { size: 1, density: 'airy', art: 'painted', motion: 'system', grain: true, ground: 'plain' },
   town: { view: 'town', hoods: false, discovery: true, people: true },
-  reading: { face: 'Literata', size: 19, lead: 1.62, width: 34, spread: 'auto', paper: 'theme', turn: true, justify: false, left: false, right: false, view: 'annotated', pageNumbers: true, ruler: false, trim: true },
+  reading: { face: 'Literata', size: 19, lead: 1.62, width: 34, spread: 'auto', flow: 'pages', paper: 'theme', turn: true, justify: false, left: false, right: false, view: 'annotated', pageNumbers: true, ruler: false, trim: true },
   poetry: { face: 'IM Fell Double Pica', size: 21, lead: 1.6, align: 'left', focus: false, numbers: false },
   ink: {
     tool: 'pencil', colors: {}, shape: 'circle', own: [], snap: true, penOnly: false, mark: 'highlight', meaning: 'important', clip: 'lasso',
