@@ -70,7 +70,7 @@ export default function World() {
     return () => { off = true; };
   }, []);
   useEffect(() => { document.title = route.room === 'town' ? 'Marginalia' : `${TITLES[route.room]}, Marginalia`; }, [route]);
-  const reading = route.room === 'read' && !!route.id;
+  const reading = (route.room === 'read' && !!route.id) || (route.room === 'poetry' && !!route.id && route.id !== 'poet');
   useKeys({ '/': (e) => { e.preventDefault(); setFinder(true); }, 'mod+k': (e) => { e.preventDefault(); setFinder(true); }, t: (e) => { e.preventDefault(); setPark(true); }, f: (e) => { if (prefs.fig.on && !reading) { e.preventDefault(); openFig(); } } }, ready);
   const Room = ROOMS[route.room], sky = route.room === 'town' && prefs.town.view === 'town';
   if (!ready) return <div className="grid min-h-dvh place-items-center" aria-busy><p className="hand text-xl">Lighting the lamps…</p></div>;

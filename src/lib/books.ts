@@ -1,5 +1,5 @@
 'use client';
-import { all, drop, dropBlob, get, loadBlob, patch, put, quietly, saveBlob, setPrefs, uid } from './store';
+import { all, drop, dropBlob, get, getMeta, loadBlob, patch, put, quietly, saveBlob, setMeta, setPrefs, uid } from './store';
 import type { Appointment, Board, Book, BookFormat, EventRec, Flow, Id, Mark, NotePage, Poem, Pos, Quote, Session } from './types';
 import { countWords, flowFromHtml, flowFromText, stripGutenberg } from './flow';
 import { guessHood } from './design';
@@ -32,12 +32,14 @@ export async function seedSamples() {
 }
 /** Puts right a sample note that early visitors were given with its handwriting off the edge of the page. */
 function mend() { const p = get('pages', 'spage'), s = p?.demo ? p.strokes : undefined; if (!s?.length || Math.min(...s.map((x) => x.pts[0])) < 400) return; quietly(() => { patch('pages', 'spage', { strokes: s.map((x) => ({ ...x, pts: x.pts.map((v, i) => (i % 3 === 0 ? v - 356 : i % 3 === 1 ? v + 132 : v)) })) }); }); }
+const ANTHOLOGY = 44;
 export async function seedPoems() {
   mend();
-  if (all('poems').some((p) => p.source.kind === 'anthology')) return;
-  const r = await fetch(shelfUrl('poems.json')); if (!r.ok) return;
+  /* Poems added in a later edition arrive too, but one you took out stays out. */
+  const had = (await getMeta<number>('anthology')) ?? (all('poems').some((p) => p.source.kind === 'anthology') ? 43 : 0); if (had >= ANTHOLOGY) return;
+  const r = await fetch(shelfUrl('poems.json')).catch(() => null); if (!r?.ok) return;
   const list = await r.json() as (Pick<Poem, 'title' | 'poet' | 'year' | 'lines' | 'lists' | 'translator' | 'original' | 'also' | 'about'>)[];
-  await quietly(() => { list.forEach((p, i) => { if (!get('poems', 'a' + i)) put('poems', { ...p, id: 'a' + i, at: 1e12 + i, source: { kind: 'anthology', name: 'Marginalia’s public-domain anthology' }, marks: [], responses: [] }); }); });
+  setMeta('anthology', list.length); await quietly(() => { list.forEach((p, i) => { if (i >= had && !get('poems', 'a' + i)) put('poems', { ...p, id: 'a' + i, at: 1e12 + i, source: { kind: 'anthology', name: 'Marginalia’s public-domain anthology' }, marks: [], responses: [] }); }); });
 }
 export const demoCount = () => all('books').filter((b) => b.demo).length;
 export function clearSamples() { for (const c of ['marks', 'quotes', 'boards', 'pages', 'sessions', 'events', 'recommendations', 'books'] as const) for (const r of [...all(c)]) if (r.demo) drop(c, r.id); setPrefs({ sampled: false }); }

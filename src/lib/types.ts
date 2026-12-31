@@ -81,7 +81,7 @@ export type Poem = Rec & {
   title: string; poet: string; year?: string; lines: string[]; translator?: string; original?: { lang: string; lines: string[] }; also?: { by: string; lines: string[] }[];
   source: { kind: SourceKind | 'anthology'; name: string; url?: string }; lists: string[]; fav?: boolean; about?: string; recording?: string;
   /** line index, or line:from-to for words */
-  marks: { line: number; from: number; to: number; style: 'circle' | 'underline'; color: string }[]; responses: { id: Id; at: number; kind: 'reading' | 'response' | 'question'; text: string }[]; last?: number;
+  marks: { line: number; from: number; to: number; style: RangeStyle; color: string }[]; responses: { id: Id; at: number; kind: 'reading' | 'response' | 'question'; text: string; /** the words it answers */ words?: string; line?: number }[]; last?: number; lang?: string; /** when it was last said without looking */ known?: number;
 };
 
 /* ---------- time, prompts, rewards ---------- */
