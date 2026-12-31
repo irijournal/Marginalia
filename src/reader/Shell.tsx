@@ -1,7 +1,7 @@
 'use client';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { drop, getMeta, patch, put, setMeta, setPrefs } from '../lib/store';
-import { go } from '../lib/router';
+import { go, holdBack, leave as goBack } from '../lib/router';
 import { isPage, type Pos } from '../lib/types';
 import { startSession } from '../lib/life';
 import { Icon, type IconName } from '../ui/icons';
@@ -22,7 +22,23 @@ export function Shell({ d, e, hands, geo, css, stage, dark, children }: { d: Des
   const { book, bars, writing, picked } = d, phone = geo.phone, wide = useMedia('(min-width: 1000px)'), [listening, setListening] = useState(false), [parking, setParking] = useState(false), [aim, setAim] = useState<number | null>(null), voice = useVoice(e.reel);
   const marked = bookmarkAt(d.marks, e.here, e.until), busy = !!d.panel || !!d.noting || !!picked || listening || parking, root = useRef<HTMLDivElement>(null), show = (bars && !writing && !picked) || false;
   const flip = () => { if (marked) d.hist.run([marked.id], () => drop('marks', marked.id)); else d.hist.run([], () => put('marks', { book: book.id, kind: 'bookmark', a: e.here as never, text: isPage(e.here) ? `Page ${e.here.page}` : `${e.chapter}, ${Math.round(e.frac * 100)}% in` })); };
-  const leave = () => { voice.stop(); go('town'); };
+  const leave = () => { voice.stop(); goBack(); };
+  /**
+   * On a phone a swipe that starts at the very edge is the system's "back", though someone reading means to turn the page.
+   * So it turns the page. The back button itself asks once, and leaves when it is pressed again.
+   */
+  const edge = useRef<{ side: 1 | -1; t: number } | null>(null), asked = useRef(0), told = useRef(false), back = useRef<() => boolean>(() => true); back.current = () => {
+    const s = edge.current, swipe = s && Date.now() - s.t < 2500 ? s.side : 0; edge.current = null;
+    if (picked && !writing) { d.pick(null); getSelection()?.removeAllRanges(); return true; }
+    if (writing) { if (!swipe) d.setView('annotated'); return true; }
+    if (swipe) { hands.swipe(swipe); if (!told.current) { told.current = true; say('That swipe turned the page. The book closes only when you ask it to.', { ms: 6000, act: { t: 'Leave the book', go: leave } }); } return true; }
+    if (Date.now() - asked.current < 3400) { voice.stop(); return false; }
+    asked.current = Date.now(); d.setBars(true); say('Go back once more to leave the book.', { ms: 3400 }); return true;
+  };
+  useEffect(() => (matchMedia('(any-pointer: coarse)').matches ? holdBack(() => back.current()) : undefined), []);
+  /* Safari lets a page keep a touch that starts at the edge, if it says so at once. */
+  useEffect(() => { const el = stage.current; if (!el) return; const f = (x: TouchEvent) => { const t = x.touches[0]; if (x.cancelable && x.touches.length === 1 && (t.clientX < 30 || t.clientX > innerWidth - 30) && !(x.target as Element).closest('a,button,[data-live]')) x.preventDefault(); }; el.addEventListener('touchstart', f, { passive: false }); return () => el.removeEventListener('touchstart', f); }, [stage]);
+  const edges = { down: (x: React.PointerEvent) => { edge.current = x.pointerType === 'mouse' || (x.clientX > 44 && x.clientX < innerWidth - 44) ? null : { side: x.clientX > 44 ? 1 : -1, t: Date.now() }; }, gone: () => { if (edge.current) edge.current.t = Date.now(); } };
   const listen = () => { d.setView(d.view === 'writing' ? 'annotated' : d.view); setListening(true); d.setBars(false); };
 
   /* The bars show themselves once, then get out of the way. */
@@ -36,13 +52,13 @@ export function Shell({ d, e, hands, geo, css, stage, dark, children }: { d: Des
 
   const acts: { t: string; icon: IconName; go: () => void; main?: boolean }[] = [{ t: 'Contents', icon: 'contents', go: () => d.setPanel('contents') }, { t: 'Text', icon: 'type', go: () => d.setPanel('type') }, { t: 'Write', icon: 'pencil', go: () => d.setView('writing'), main: true }, ...(canSpeak() ? [{ t: 'Listen', icon: 'speaker' as const, go: listen }] : []), { t: 'Notebook', icon: 'note', go: () => d.setPanel('notebook') }];
   const at = aim ?? e.frac;
-  return <div ref={root} className={cx('reader', phone ? 'is-phone' : 'is-desk', writing && 'is-writing', dark && 'is-dark')} style={css} role="region" aria-label={`Reading ${book.title}`} onPointerDown={hands.onPointerDown} onPointerMove={(x) => { hands.onPointerMove(x); near(x); }} onPointerUp={hands.onPointerUp} onPointerCancel={hands.onPointerCancel} onScrollCapture={(x) => { const t = x.target as HTMLElement; if (t === x.currentTarget || t.classList.contains('flow-window') || t.classList.contains('stage')) { t.scrollTop = 0; t.scrollLeft = 0; } }}>
+  return <div ref={root} className={cx('reader', phone ? 'is-phone' : 'is-desk', writing && 'is-writing', dark && 'is-dark')} style={css} role="region" aria-label={`Reading ${book.title}`} onPointerDown={(x) => { edges.down(x); hands.onPointerDown(x); }} onPointerMove={(x) => { hands.onPointerMove(x); near(x); }} onPointerUp={(x) => { edge.current = null; hands.onPointerUp(x); }} onPointerCancel={(x) => { edges.gone(); hands.onPointerCancel(x); }} onScrollCapture={(x) => { const t = x.target as HTMLElement; if (t === x.currentTarget || t.classList.contains('flow-window') || t.classList.contains('stage')) { t.scrollTop = 0; t.scrollLeft = 0; } }}>
     <header className="bar bar-top" inert={!show}>
       <IconButton icon="back" label="Leave the book" onClick={leave} />
       <button type="button" className="bar-title" onClick={() => d.setPanel('contents')}><b>{book.title}</b><span>{e.chapter !== book.title ? e.chapter : book.author}</span></button>
       {wide && <div className="bar-acts">{acts.map((a) => <button key={a.t} type="button" className={cx(a.main && 'main')} onClick={a.go}><Icon name={a.icon} size={20} />{a.t}</button>)}</div>}
       <IconButton icon="bookmark" label={marked ? 'Take the bookmark out' : 'Leave a bookmark here'} on={!!marked} onClick={flip} />
-      <Menu label="More" items={[{ t: 'Search in this book', icon: 'search', go: () => d.setPanel('find') }, { t: 'Read for a little while', icon: 'clock', go: () => d.setPanel('session') }, { t: 'Park a thought', icon: 'thought', go: () => setParking(true) }, { t: d.view === 'original' ? 'Show my marks' : 'Hide my marks', icon: d.view === 'original' ? 'eye' : 'eyeoff', go: () => d.setView(d.view === 'original' ? 'annotated' : 'original') }, { t: 'Take pages with you', icon: 'download', go: () => d.setPanel('export') }, full() ? { t: 'Quiet mode, full screen', icon: 'quiet', go: () => void quiet() } : null, { t: 'Rest this book for now', icon: 'pause', go: () => { patch('books', book.id, { state: 'paused' }); voice.stop(); go('town'); say(`${book.title} is resting. Your place is kept.`); } }].filter(Boolean) as never} />
+      <Menu label="More" items={[{ t: 'Search in this book', icon: 'search', go: () => d.setPanel('find') }, { t: 'Read for a little while', icon: 'clock', go: () => d.setPanel('session') }, { t: 'Park a thought', icon: 'thought', go: () => setParking(true) }, { t: d.view === 'original' ? 'Show my marks' : 'Hide my marks', icon: d.view === 'original' ? 'eye' : 'eyeoff', go: () => d.setView(d.view === 'original' ? 'annotated' : 'original') }, { t: 'Take pages with you', icon: 'download', go: () => d.setPanel('export') }, full() ? { t: 'Quiet mode, full screen', icon: 'quiet', go: () => void quiet() } : null, { t: 'Rest this book for now', icon: 'pause', go: () => { patch('books', book.id, { state: 'paused' }); leave(); say(`${book.title} is resting. Your place is kept.`); } }].filter(Boolean) as never} />
     </header>
     <div ref={stage} className={cx('stage', !writing && 'can-pick')}>{children}</div>
     {d.plan && <Candle d={d} />}

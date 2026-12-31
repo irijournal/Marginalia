@@ -41,7 +41,7 @@ export default function Library({ id, town }: { id?: string; town?: 'shelf' | 'c
     </>}
   </Page>
     {adding && <AddBooks onClose={() => { setAdding(false); if (id === 'add') go('library', true); }} />}
-    {(open || peek) && <BookSheet key={open ?? peek} id={(open ?? peek)!} onClose={() => (open ? go('library', true) : setPeek(undefined))} />}
+    {(open || peek) && <BookSheet key={open ?? peek} routed={!!open} id={(open ?? peek)!} onClose={() => (open ? go('library', true) : setPeek(undefined))} />}
   </>;
   void prefs; void setPrefs;
 }

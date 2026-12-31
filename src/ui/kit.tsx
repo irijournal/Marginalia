@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './icons';
 import { motifSvg, type MotifName } from '../art/motifs';
 import type { Theme } from '../lib/themes';
+import { holdBack } from '../lib/router';
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
 
@@ -52,8 +53,8 @@ export function TagInput({ value, onChange, label, suggest = [] }: { value: stri
 
 /* ---------- sheets ---------- */
 let locks = 0;
-export function Sheet({ title, onClose, children, side = 'centre', wide, foot, plain }: { title: string; onClose: () => void; children: ReactNode; side?: 'centre' | 'right' | 'left' | 'bottom'; wide?: boolean; foot?: ReactNode; plain?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null); const close = useRef(onClose); close.current = onClose; const id = useId();
+export function Sheet({ title, onClose, children, side = 'centre', wide, foot, plain, routed }: { title: string; onClose: () => void; children: ReactNode; side?: 'centre' | 'right' | 'left' | 'bottom'; wide?: boolean; foot?: ReactNode; plain?: boolean; /** it has an address of its own, so going back already closes it */ routed?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null), outside = useRef(false); const close = useRef(onClose); close.current = onClose; const id = useId();
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null; locks++; document.documentElement.classList.add('has-sheet');
     const el = ref.current!; const first = el.querySelector<HTMLElement>('[data-autofocus]') ?? el; first.focus({ preventScroll: true });
@@ -61,11 +62,11 @@ export function Sheet({ title, onClose, children, side = 'centre', wide, foot, p
       if (e.key === 'Escape' && !e.defaultPrevented) { const all = document.querySelectorAll('.sheet'); if (all[all.length - 1] === el) { e.stopPropagation(); e.preventDefault(); close.current(); } }
       if (e.key === 'Tab') { const f = [...el.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => !x.hasAttribute('disabled') && x.offsetParent !== null); if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && (document.activeElement === a || document.activeElement === el)) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
     };
-    document.addEventListener('keydown', key, true);
-    return () => { document.removeEventListener('keydown', key, true); locks--; if (!locks) document.documentElement.classList.remove('has-sheet'); was?.focus?.({ preventScroll: true }); };
+    document.addEventListener('keydown', key, true); const letGo = routed ? () => {} : holdBack(() => { close.current(); return true; });
+    return () => { letGo(); document.removeEventListener('keydown', key, true); locks--; if (!locks) document.documentElement.classList.remove('has-sheet'); was?.focus?.({ preventScroll: true }); };
   }, []);
   return createPortal(
-    <div className={cx('veil', 'veil-' + side)} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={cx('veil', 'veil-' + side)} onPointerDown={(e) => { outside.current = e.target === e.currentTarget; }} onClick={(e) => { if (outside.current && e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} className={cx('sheet', 'sheet-' + side, wide && 'sheet-wide')}>
         <header className={cx('sheet-head', plain && 'sr-only')}><h2 id={id}>{title}</h2></header>
         <IconButton icon="close" label="Close" className="sheet-x" onClick={onClose} />

@@ -23,14 +23,17 @@ import { useHands } from './hands';
 
 type P = { b: number; o: number };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
-/** Lifts one sheet away to show the next. Falls back to simply showing it. */
-export function lift(dir: 1 | -1, on: boolean, f: () => void) {
-  const d = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void>; skipTransition: () => void } };
-  if (!on || !d.startViewTransition || calm()) { flushSync(f); return; }
-  now?.skipTransition(); document.documentElement.dataset.turn = dir > 0 ? 'on' : 'back';
-  try { const t = d.startViewTransition(() => flushSync(f)); now = t; t.finished.catch(() => {}).finally(() => { if (now === t) { now = null; delete document.documentElement.dataset.turn; } }); } catch { flushSync(f); }
+let leaf: HTMLElement | null = null;
+/**
+ * Shows the next page, with a blank sheet sliding off it. Nothing is photographed for this on purpose: Safari kept
+ * every picture a view transition took, about 800 MB a page on an iPad, until the whole device gave up.
+ */
+export function lift(dir: 1 | -1, on: boolean, f: () => void, paper?: HTMLElement | null) {
+  flushSync(f); leaf?.remove(); leaf = null; const room = paper?.closest('.stage'); if (!on || !paper || !room || !paper.animate || calm()) return;
+  const a = paper.getBoundingClientRect(), b = room.getBoundingClientRect(), x = Math.max(a.left, b.left), y = Math.max(a.top, b.top), w = Math.min(a.right, b.right) - x, h = Math.min(a.bottom, b.bottom) - y; if (w < 40 || h < 40) return;
+  const s = (leaf = document.createElement('div')); s.className = 'turning'; s.style.cssText = `left:${x - b.left}px;top:${y - b.top}px;width:${w}px;height:${h}px`; room.append(s);
+  const end = () => { s.remove(); if (leaf === s) leaf = null; }; s.animate([{ transform: 'none' }, { transform: `translateX(${dir * -104}%) rotate(${dir * -1.2}deg)` }], { duration: 270, easing: 'cubic-bezier(.4,.1,.4,1)', fill: 'forwards' }).finished.then(end, end);
 }
-let now: { skipTransition: () => void } | null = null;
 
 export function FlowReader({ book, flow, jump }: { book: Book; flow: Flow; jump?: string }) {
   const d = useDesk(book), theme = useTheme(), { reading, writing, view } = d, ink = usePrefs().ink, [stage, size] = useSize<HTMLDivElement>(), flowEl = useRef<HTMLDivElement>(null), paperEl = useRef<HTMLDivElement>(null);
@@ -65,7 +68,7 @@ export function FlowReader({ book, flow, jump }: { book: Book; flow: Flow; jump?
     const { laid, ch, geo } = L.current, n = laid.page + dir; d.pick(null); getSelection()?.removeAllRanges();
     if (reading.ruler && band + dir >= 0 && band + dir < bands) { setBand(band + dir); return; }
     const words = () => (here.z && here.z.b >= here.a.b ? wordsIn(cut(chapter.blocks, here.a, here.z)) : wordsIn(chapter.blocks.slice(here.a.b).map((b) => b.x).join(' ')));
-    const go = (f: () => void) => { if (dir > 0) d.live.current?.turned(words()); if (reading.ruler) setBand(dir > 0 ? 0 : bands - 1); if (!d.writing) d.setSlide('c'); lift(dir, reading.turn, () => { if (paperEl.current) paperEl.current.style.translate = ''; f(); }); };
+    const go = (f: () => void) => { if (dir > 0) d.live.current?.turned(words()); if (reading.ruler) setBand(dir > 0 ? 0 : bands - 1); if (!d.writing) d.setSlide('c'); lift(dir, reading.turn, () => { if (paperEl.current) paperEl.current.style.translate = ''; f(); }, paperEl.current); };
     if (n >= 0 && n < laid.pages) { want.current = new Sheet(flowEl.current!, geo).first(n); go(() => setLaid((l) => ({ ...l, page: n }))); }
     else if (dir > 0 && ch + 1 < flow.chapters.length) { want.current = { b: 0, o: 0 }; go(() => setCh(ch + 1)); }
     else if (dir < 0 && ch > 0) { want.current = 'end'; go(() => setCh(ch - 1)); }

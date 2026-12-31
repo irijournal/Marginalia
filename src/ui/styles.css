@@ -14,7 +14,7 @@
 @layer base {
   :root { --ground: #95BAEB; --paper: #FFF7E6; --ink: #17224D; --soft: #4a5278; --faint: #a7a8b8; --rule: #dcd8d4; --accent: #930400; --accent-ink: #FFF7E6; --second: #F49CAA; --second-ink: #b4566a; --lamp: #FFB24A; --wash: #eaeae7; --lift: #fffcf5; --line: #17224D; --deep: #7f9ed0; --blush: #fbdcd6; --glow: #ffe2b5; --good: #2f5a37; --warn: #a02c17; --on-ground: #17224D; --ground-soft: #26346a; --display: "Amarante"; --body: "Alegreya"; --hand: "Mynerve"; --size: 1; --gap: 1; color-scheme: light; }
   :root.dark { color-scheme: dark; }
-  html { font-size: calc(17px * var(--size)); -webkit-text-size-adjust: 100%; scroll-behavior: auto; overflow-x: clip; }
+  html { font-size: calc(17px * var(--size)); -webkit-text-size-adjust: 100%; scroll-behavior: auto; overflow-x: clip; overscroll-behavior-x: none; } html:has(.reader) { overscroll-behavior: none; }
   body { background: var(--ground); color: var(--ink); font-family: var(--body), "Tiro Devanagari Hindi", Georgia, serif; line-height: 1.5; overflow-x: hidden; min-height: 100dvh; font-variant-numeric: oldstyle-nums; text-rendering: optimizeLegibility; }
   h1, h2, h3 { font-family: var(--display), "Yatra One", serif; font-weight: 400; line-height: 1.08; letter-spacing: 0; text-wrap: balance; }
   h1 { font-size: clamp(2.1rem, 1.4rem + 2.4vw, 3.15rem); } h2 { font-size: 1.62rem; } h3 { font-size: 1.22rem; line-height: 1.2; }

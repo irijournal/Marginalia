@@ -116,7 +116,7 @@ function Printed({ book, pages, frames, first, jump }: { book: Book; pages: Page
   const turn = useCallback((dir: 1 | -1) => {
     const to = dir > 0 ? last + 1 : shown[0] - 1; d.pick(null); getSelection()?.removeAllRanges(); if (to > N) { d.setPanel('end'); if (C.current.cam.z > 1) setCam((c) => ({ ...c })); return; } if (to < 1) { setCam((c) => ({ ...c })); return; }
     if (dir > 0) d.live.current?.turned(shown.reduce((n, p) => n + (texts[p] ? wordsIn(texts[p].s) : 0), 0)); if (!d.writing) { slid.current = 'c'; d.setSlide('c'); } paperEl.current?.classList.remove('glide');
-    lift(dir, reading.turn, () => { if (paperEl.current) paperEl.current.style.translate = ''; setN(two ? pair(to)[0] : to); setCam((c) => ({ z: c.z, x: c.z > 1 ? C.current.pos.x : null, y: dir > 0 ? 0 : -1e9 })); });
+    lift(dir, reading.turn, () => { if (paperEl.current) paperEl.current.style.translate = ''; setN(two ? pair(to)[0] : to); setCam((c) => ({ z: c.z, x: c.z > 1 ? C.current.pos.x : null, y: dir > 0 ? 0 : -1e9 })); }, paperEl.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last, shown, N, texts, two, pair, reading.turn, d.writing]); turnRef.current = turn;
   const to = useCallback((p: Pos, end?: { b: number; o: number }) => { if (!isPage(p)) return; const q = Math.max(1, Math.min(N, p.page)); d.setPanel(null); setGlow(end ? { n: q, a: end.b, z: end.o } : null); setN(two ? pair(q)[0] : q); setCam((c) => (c.z > 1 ? { ...c, y: 0 } : { z: 1, x: null, y: null })); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [N, two, pair]);

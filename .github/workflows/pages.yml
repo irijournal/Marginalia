@@ -20,12 +20,28 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run site:build
+      # An app left open on a phone still asks for the files it was built with. Recent ones stay online,
+      # so a new version never interrupts someone in the middle of a book.
+      - uses: actions/cache@v4
+        with:
+          path: kept
+          key: kept-${{ github.run_id }}
+          restore-keys: kept-
+      - run: |
+          mkdir -p kept
+          if [ -z "$(ls -A kept)" ]; then for r in HEAD~1 HEAD~2; do
+            git rev-parse -q --verify $r > /dev/null && git worktree add -q ../$r $r && ln -s "$PWD/node_modules" ../$r/node_modules && (cd ../$r && npm run site:build) && cp ../$r/dist-site/app/* kept/ || true
+          done; fi
+          cp dist-site/app/* kept/ && find kept -type f -mtime +21 -delete
+          cp -n kept/* dist-site/app/ || true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

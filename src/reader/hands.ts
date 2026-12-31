@@ -27,6 +27,8 @@ export function useHands(o: { d: Desk; geo: { phone: boolean; xs: number[]; colW
     };
     return {
       onBar,
+      /** a turn that began at the very edge, where the phone took the finger away */
+      swipe(dir: 1 | -1) { const f = now.current.cam?.free(); if (!f?.x) swipe(-dir); },
       onPointerDown(e: PE) {
         onBar.current = !!(e.target as Element).closest('.bar,.tray,.pick,.sheet,.menu,.listen,[data-live]'); if (onBar.current || (e.pointerType === 'mouse' && e.button !== 0)) { from = null; return; }
         if (e.pointerType === 'touch') { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 2) { from = null; moving = false; const [x, y] = mid(); pinch = { d: spread(), k: 1, x, y }; now.current.cam?.start(); return; } }

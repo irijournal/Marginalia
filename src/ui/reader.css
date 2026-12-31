@@ -84,9 +84,4 @@
 }
 
 /* ---- turning a page ---- */
-.sheet-paper { view-transition-name: page; }
-::view-transition { pointer-events: none; } ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; } ::view-transition-old(root) { display: none; }
-::view-transition-group(page) { animation-duration: .01s; } ::view-transition-image-pair(page) { isolation: auto; } ::view-transition-old(page), ::view-transition-new(page) { animation: none; mix-blend-mode: normal; height: 100%; width: 100%; }
-[data-turn="on"]::view-transition-old(page) { z-index: 2; animation: leaf-off .3s cubic-bezier(.45,.05,.55,.95) both; } [data-turn="on"]::view-transition-new(page) { z-index: 1; }
-[data-turn="back"]::view-transition-new(page) { z-index: 2; animation: leaf-off .3s cubic-bezier(.45,.05,.55,.95) both reverse; } [data-turn="back"]::view-transition-old(page) { z-index: 1; }
-@keyframes leaf-off { from { transform: none; box-shadow: 14px 0 26px rgb(0 0 0 / .2); } to { transform: translateX(-104%) rotate(-1.2deg); box-shadow: 14px 0 26px rgb(0 0 0 / .2); } }
+.turning { position: absolute; z-index: 6; pointer-events: none; background: var(--pg); box-shadow: 0 0 0 1px color-mix(in oklab, var(--pi) 14%, transparent), 0 0 22px rgb(0 0 0 / .2); }

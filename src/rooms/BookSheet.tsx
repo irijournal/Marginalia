@@ -18,12 +18,12 @@ import { Button, Chips, Choice, Demo, Field, IconButton, Input, Menu, Motif, Sel
 
 type Tab = 'about' | 'look' | 'details' | 'marks';
 /** The doorstep: what this book is, and one clear way in. */
-export function BookSheet({ id, onClose, start = 'about' }: { id: Id; onClose: () => void; start?: Tab }) {
+export function BookSheet({ id, onClose, start = 'about', routed }: { id: Id; onClose: () => void; start?: Tab; routed?: boolean }) {
   const b = useOne('books', id), [tab, setTab] = useState<Tab>(start);
   if (!b) return null;
   const enter = () => { onClose(); if (b.format === 'bookmark') openLink(b.source.url); else go({ room: 'read', id: b.id }); };
   const gone = () => { const back = removeBook(b.id); onClose(); say(`${b.title} has moved out.`, { act: { t: 'Undo', go: back } }); };
-  return <Sheet title={b.title} plain wide onClose={onClose}>
+  return <Sheet title={b.title} plain wide routed={routed} onClose={onClose}>
     <div className="grid gap-x-9 gap-y-6 md:grid-cols-[250px_1fr]">
       <div className="grid content-start justify-items-center gap-3 pt-2"><SolidBook b={b} w={176} /><p className="hand text-center text-soft">Drag to see the spine</p></div>
       <div className="min-w-0">
