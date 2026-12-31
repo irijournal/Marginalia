@@ -126,14 +126,20 @@ export function road(pal: ArtPalette, w: number, h: number): string {
 }
 
 /* ---------- street furniture; ground is y = 0 ---------- */
-export function streetLamp(pal: ArtPalette, seed: string): Piece {
+export function streetLamp(pal: ArtPalette, seed: string, moon = false): Piece {
   const p = pen(pal, seed), iron = isDark(pal.line) ? pal.line : '#1b2140', soft = mix(iron, pal.paper, 0.25), H = 224, x = 44;
   p.raw(`<g class="glow"><circle cx="${x}" cy="${-H + 20}" r="66" fill="url(#lamp-glow)"/></g>`);
   p.draw(poly([[x - 4, 0], [x + 4, 0], [x + 2.6, -H + 48], [x - 2.6, -H + 48]]), iron, { w: 1.2 }); p.draw(one(`M${x - 13} 0 L${x + 13} 0 L${x + 9} -10 L${x + 5} -14 L${x + 5} -30 L${x - 5} -30 L${x - 5} -14 L${x - 9} -10Z`), iron, { w: 1.2 });
   p.thin(path(`M${x - 2} -34 L${x - 1} ${-H + 60}`), 1.1, soft); for (const y of [-52, -120, -H + 58]) p.draw(ell(x, y, 5.6, 2.7), iron, { w: 1 });
   p.thin(path(`M${x - 17} ${-H + 62} C${x - 20} ${-H + 72} ${x - 6} ${-H + 74} ${x} ${-H + 62} C${x + 6} ${-H + 74} ${x + 20} ${-H + 72} ${x + 17} ${-H + 62}`), 2.2, iron);
-  const g = poly([[x - 9, -H + 46], [x + 9, -H + 46], [x + 14, -H + 8], [x - 14, -H + 8]]); p.fill(g, pal.glow); p.fill(ell(x, -H + 29, 6.5, 11), pal.core); p.line(g, { w: 1.8 }); p.thin(path(`M${x} ${-H + 8} L${x} ${-H + 46}`), 1);
-  p.draw(one(`M${x - 18} ${-H + 9} L${x + 18} ${-H + 9} C${x + 12} ${-H - 2} ${x + 6} ${-H - 6} ${x} ${-H - 12} C${x - 6} ${-H - 6} ${x - 12} ${-H - 2} ${x - 18} ${-H + 9}Z`), iron, { w: 1.2 }); p.draw(ell(x, -H - 15, 3), pal.glow, { w: 1.1 });
+  if (moon) {
+    /* A small moon in an iron cradle, for those who asked the lamplighter for one. */
+    const m = one(`M${x + 6} ${-H + 2} C${x - 14} ${-H + 2} ${x - 21} ${-H + 18} ${x - 17} ${-H + 33} C${x - 12} ${-H + 48} ${x + 6} ${-H + 52} ${x + 18} ${-H + 42} C${x + 4} ${-H + 42} ${x - 4} ${-H + 34} ${x - 3} ${-H + 22} C${x - 2} ${-H + 12} ${x + 1} ${-H + 6} ${x + 6} ${-H + 2}Z`);
+    p.fill(ell(x - 1, -H + 26, 27), pal.glow, { o: 0.28 }); p.draw(m, pal.core, { w: 1.6 }); p.dry(m, pal.glow, { n: 6, angle: 74, w: 3.4, o: 0.6 }); p.thin(path(`M${x - 17} ${-H + 40} C${x - 10} ${-H + 58} ${x + 12} ${-H + 58} ${x + 19} ${-H + 41}`), 2, iron); p.fill(starShape(x + 12, -H + 20, 4.6, 5, 0.5), pal.glow);
+  } else {
+    const g = poly([[x - 9, -H + 46], [x + 9, -H + 46], [x + 14, -H + 8], [x - 14, -H + 8]]); p.fill(g, pal.glow); p.fill(ell(x, -H + 29, 6.5, 11), pal.core); p.line(g, { w: 1.8 }); p.thin(path(`M${x} ${-H + 8} L${x} ${-H + 46}`), 1);
+    p.draw(one(`M${x - 18} ${-H + 9} L${x + 18} ${-H + 9} C${x + 12} ${-H - 2} ${x + 6} ${-H - 6} ${x} ${-H - 12} C${x - 6} ${-H - 6} ${x - 12} ${-H - 2} ${x - 18} ${-H + 9}Z`), iron, { w: 1.2 }); p.draw(ell(x, -H - 15, 3), pal.glow, { w: 1.1 });
+  }
   return { svg: p.toString(), w: 88, h: H + 40 };
 }
 

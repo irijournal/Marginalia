@@ -51,6 +51,7 @@ async function flush() {
   try {
     const tx = d.transaction(['recs', 'meta'], 'readwrite');
     for (const [k, v] of batch) { const s = tx.objectStore(k.startsWith('meta/') ? 'meta' : 'recs'); if (v === null) s.delete(k); else s.put(v, k); }
+    tx.commit?.(); // sent off at once, so it also lands when the page is being closed
     await new Promise<void>((ok, no) => { tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); });
     savedAt.t = Date.now(); savedAt.failed = false;
     channel?.postMessage(batch.map(([k]) => k));

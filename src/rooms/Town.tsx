@@ -126,7 +126,7 @@ function House({ i, k, y, theme, on, onOpen }: { i: Extract<Item, { t: 'book' }>
 function Thing({ i, k, y, theme, on }: { i: Extract<Item, { t: 'civic' | 'lamp' | 'tree' | 'person' }>; k: number; y: number; theme: Theme; on: boolean }) {
   const lamp = usePrefs().club.lamp, [note, setNote] = useState<string>();
   const key = 'x' + theme.seed.id + i.t + (i.t === 'civic' ? i.kind : i.seed + (i.blossom ? 'b' : '') + (i.t === 'lamp' ? lamp : ''));
-  const p = useDrawing<Piece>(key, i.t === 'civic' ? ['amarante', 'fell'] : [], () => (i.t === 'civic' ? civic(i.kind, theme.art) : i.t === 'lamp' ? streetLamp(theme.art, i.seed) : i.t === 'tree' ? tree(theme.art, i.seed, i.blossom) : person(theme.art, i.seed)), on);
+  const p = useDrawing<Piece>(key, i.t === 'civic' ? ['amarante', 'fell'] : [], () => (i.t === 'civic' ? civic(i.kind, theme.art) : i.t === 'lamp' ? streetLamp(theme.art, i.seed, lamp === 'moon') : i.t === 'tree' ? tree(theme.art, i.seed, i.blossom) : person(theme.art, i.seed)), on);
   const art = p && on && <svg width={p.w * k} height={(p.h + 20) * k} viewBox={`0 ${-p.h} ${p.w} ${p.h + 20}`} style={{ bottom: -20 * k }} aria-hidden dangerouslySetInnerHTML={{ __html: p.svg }} />;
   const st = { left: i.x * k, width: (p?.w ?? i.w) * k, height: (p?.h ?? 200) * k, bottom: y } as CSSProperties;
   if (i.t !== 'civic') return <div className="plot" style={st} aria-hidden>{art}</div>;

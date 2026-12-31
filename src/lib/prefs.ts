@@ -16,7 +16,7 @@ export type Prefs = {
   club: { on: boolean; quests: boolean; companion: 'none' | 'snail' | 'cat' | 'swallow' | 'moth' | 'owl'; bookmark: string; lamp: string };
   meters: { hidden: string[]; charts: string[]; weekly: boolean };
   meanings: { key: string; name: string; color: string }[];
-  session: { mins: number; chime: boolean };
+  session: { mins: number; chime: boolean; /** say so when a planned sitting begins, while the app is open */ remind: boolean };
   cite: 'notes' | 'author-date';
   welcomed: boolean; name?: string; sampled?: boolean;
 };
@@ -42,5 +42,5 @@ export const DEFAULT_PREFS: Prefs = {
   },
   voice: { rate: 1 }, fig: { on: true, tone: 'simple', back: 'never', recall: false },
   club: { on: true, quests: false, companion: 'none', bookmark: 'ribbon', lamp: 'brass' },
-  meters: { hidden: [], charts: [], weekly: true }, meanings: MEANINGS, session: { mins: 15, chime: false }, cite: 'notes', welcomed: false,
+  meters: { hidden: [], charts: [], weekly: true }, meanings: MEANINGS, session: { mins: 15, chime: false, remind: true }, cite: 'notes', welcomed: false,
 };

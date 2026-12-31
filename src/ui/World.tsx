@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import { buildTheme, dressed, findTheme, type Theme } from '../lib/themes';
 import { all, flushNow, isDurable, openStore, patch, put, setPrefs, useAll, usePrefs, useSaved, get } from '../lib/store';
-import { go, href, useRoute, wireRouter, type Room } from '../lib/router';
+import { go, href, useRoute, whereNow, wireRouter, type Room } from '../lib/router';
 import { lookAround } from '../lib/platform';
 import { seedPoems, seedSamples } from '../lib/books';
 import { startCloud } from '../lib/cloud';
@@ -15,7 +15,7 @@ import { Button, IconButton, Notices, Sheet, ThemeCtx, cx, say, useKeys, useMedi
 import { openFig, useFigOpen } from './figstate';
 import { Finder } from './Finder';
 import { Parking } from './Parking';
-import { WelcomeBack } from './Gentle';
+import { Reminders, WelcomeBack } from './Gentle';
 import { Guard } from './Guard';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -62,13 +62,15 @@ function useThemeVars(t: Theme, p: ReturnType<typeof usePrefs>) {
 
 export default function World() {
   const prefs = usePrefs(), route = useRoute(), theme = useMemo(() => buildTheme(dressed(findTheme(prefs.theme, prefs.themes), prefs.look.art, prefs.town.sky), prefs.mode), [prefs.theme, prefs.themes, prefs.mode, prefs.look.art, prefs.town.sky]);
-  const [ready, setReady] = useState(false), [finder, setFinder] = useState(false), [more, setMore] = useState(false), [park, setPark] = useState(false), fig = useFigOpen();
+  const [ready, setReady] = useState(false), [finder, setFinder] = useState(false), [more, setMore] = useState(false), [park, setPark] = useState(false), [bare, setBare] = useState(false), fig = useFigOpen(), guest = route.room === 'letterbox' && route.id === 'write';
   useThemeVars(theme, prefs);
   useEffect(() => {
-    wireRouter(); let off = false;
-    (async () => { const first = await openStore(); if (first) { try { await seedSamples(); } catch { /* an empty town is a fine place to start */ } } if (!off) setReady(true); void seedPoems(); void lookAround(); void startCloud(); })();
+    wireRouter(); let off = false; const r = whereNow(), visitor = r.room === 'letterbox' && r.id === 'write';
+    (async () => { const first = await openStore(); if (first && !visitor) { try { await seedSamples(); } catch { /* an empty town is a fine place to start */ } } if (!off) { setReady(true); setBare(first && visitor); } if (!visitor) void seedPoems(); void lookAround(); void startCloud(); })();
     return () => { off = true; };
   }, []);
+  /* A friend who only came to write a letter gets no samples, until they walk into the town themselves. */
+  useEffect(() => { if (bare && !guest) { setBare(false); void seedSamples().catch(() => {}).then(() => seedPoems()); } }, [bare, guest]);
   useEffect(() => { document.title = route.room === 'town' ? 'Marginalia' : `${TITLES[route.room]}, Marginalia`; }, [route]);
   const reading = (route.room === 'read' && !!route.id) || (route.room === 'poetry' && !!route.id && route.id !== 'poet') || (route.room === 'ideas' && !!route.id && route.id !== 'new' && (route.sub === 'wall' || get('boards', route.id)?.type !== 'project'));
   useKeys({ '/': (e) => { e.preventDefault(); setFinder(true); }, 'mod+k': (e) => { e.preventDefault(); setFinder(true); }, t: (e) => { e.preventDefault(); setPark(true); }, f: (e) => { if (prefs.fig.on && !reading) { e.preventDefault(); openFig(); } } }, ready);
@@ -78,14 +80,14 @@ export default function World() {
     <svg width="0" height="0" className="absolute" aria-hidden dangerouslySetInnerHTML={{ __html: `<defs>${sharedDefs(theme.art)}</defs>` }} />
     <div className={cx('grain', sky && 'over-sky', reading && 'quiet')} style={{ '--head': '64px' } as CSSProperties}>
       <a href="#room" className="sr-only focus:not-sr-only" onClick={(e) => { e.preventDefault(); document.getElementById('room')?.focus(); }}>Skip to the page</a>
-      {!reading && <Head room={route.room} onFind={() => setFinder(true)} onPark={() => setPark(true)} fig={prefs.fig.on} />}
+      {guest ? <header className="running"><span className="mark">Marginalia</span></header> : !reading && <Head room={route.room} onFind={() => setFinder(true)} onPark={() => setPark(true)} fig={prefs.fig.on} />}
       <main id="room" tabIndex={-1} className="outline-none"><Suspense fallback={<div className="grid min-h-[60vh] place-items-center"><p className="hand text-lg">Turning the page…</p></div>}><Guard small key={route.room} onReset={() => go('town')}><Room id={route.id} sub={route.sub} /></Guard></Suspense></main>
-      {!reading && <Dock room={route.room} onMore={() => setMore(true)} />}
+      {!reading && !guest && <Dock room={route.room} onMore={() => setMore(true)} />}
       {more && <More onClose={() => setMore(false)} onFind={() => { setMore(false); setFinder(true); }} onPark={() => { setMore(false); setPark(true); }} />}
       {finder && <Finder onClose={() => setFinder(false)} onPark={() => { setFinder(false); setPark(true); }} />}
       {park && <Parking onClose={() => setPark(false)} />}
       {fig && prefs.fig.on && <Suspense fallback={null}><FigPanel /></Suspense>}
-      <WelcomeBack reading={reading} />
+      {!guest && <WelcomeBack reading={reading} />}{!guest && <Reminders reading={reading} />}
       <SaveWatch /><Notices />
     </div>
   </ThemeCtx.Provider>;

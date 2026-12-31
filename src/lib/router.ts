@@ -71,4 +71,5 @@ export function go(r: Route | Room, replace = false) {
   sync();
   if (!replace) document.getElementById('room')?.scrollTo?.({ top: 0 });
 }
+export const whereNow = () => now;
 export const useRoute = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => now, () => now);

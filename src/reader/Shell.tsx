@@ -10,6 +10,7 @@ import { Parking } from '../ui/Parking';
 import { Tray } from '../ink/Tray';
 import type { Hands } from './hands';
 import { bookmarkAt, type Desk, type Engine } from './desk';
+import { Company } from './Company';
 import { ClipSheet, NoteSheet, Pick } from './Pick';
 import { Contents, EndSheet, ExportSheet, SessionSheet, TypeSheet, chime } from './Panels';
 import { canSpeak, useVoice, type Voice } from './voice';
@@ -61,6 +62,7 @@ export function Shell({ d, e, hands, geo, css, stage, dark, children }: { d: Des
       <Menu label="More" items={[{ t: 'Search in this book', icon: 'search', go: () => d.setPanel('find') }, { t: d.reading.flow === 'scroll' ? 'Turn pages instead' : 'Scroll instead of turning', icon: d.reading.flow === 'scroll' ? 'read' : 'down', go: () => d.setReading({ flow: d.reading.flow === 'scroll' ? 'pages' : 'scroll' }) }, { t: 'Read for a little while', icon: 'clock', go: () => d.setPanel('session') }, { t: 'Park a thought', icon: 'thought', go: () => setParking(true) }, { t: d.view === 'original' ? 'Show my marks' : 'Hide my marks', icon: d.view === 'original' ? 'eye' : 'eyeoff', go: () => d.setView(d.view === 'original' ? 'annotated' : 'original') }, { t: 'Take pages with you', icon: 'download', go: () => d.setPanel('export') }, full() ? { t: 'Quiet mode, full screen', icon: 'quiet', go: () => void quiet() } : null, { t: 'Rest this book for now', icon: 'pause', go: () => { patch('books', book.id, { state: 'paused' }); leave(); say(`${book.title} is resting. Your place is kept.`); } }].filter(Boolean) as never} />
     </header>
     <div ref={stage} className={cx('stage', !writing && 'can-pick')}>{children}</div>
+    <Company at={JSON.stringify(e.here)} frac={e.frac} marked={!!marked && d.view !== 'original'} quiet={show || writing || listening} />
     {d.plan && <Candle d={d} />}
     <footer className="bar bar-foot" inert={!show || listening}>
       <div className="scrub"><input type="range" min={0} max={1000} step={1} value={Math.round(at * 1000)} aria-label="Where you are in the book" aria-valuetext={`${Math.round(at * 100)}%, ${e.fracLabel(at)}`} style={{ '--at': `${at * 100}%` } as CSSProperties} onChange={(x) => setAim(+x.target.value / 1000)} onPointerUp={() => { if (aim !== null) { e.toFrac(aim); setAim(null); } }} onKeyUp={() => { if (aim !== null) { e.toFrac(aim); setAim(null); } }} /><p><span>{aim !== null ? e.fracLabel(aim) : e.chapter}</span><span>{Math.round(at * 100)}%</span></p></div>
