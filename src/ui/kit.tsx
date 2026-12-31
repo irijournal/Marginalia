@@ -95,9 +95,10 @@ export function Menu({ label, icon = 'dots', items, small, children }: { label: 
 /* ---------- little notices ---------- */
 type Note = { id: number; text: ReactNode; act?: { t: string; go: () => void }; kind?: 'ok' | 'warn' };
 let notes: Note[] = []; const nsubs = new Set<() => void>(); let nid = 0;
-export function say(text: ReactNode, o: { act?: Note['act']; kind?: Note['kind']; ms?: number } = {}) {
+/** Says something once. Returns a way to take it back early. */
+export function say(text: ReactNode, o: { act?: Note['act']; kind?: Note['kind']; ms?: number } = {}): () => void {
   const n = { id: ++nid, text, act: o.act, kind: o.kind }; notes = [...notes.slice(-1), n]; nsubs.forEach((f) => f());
-  setTimeout(() => { notes = notes.filter((x) => x !== n); nsubs.forEach((f) => f()); }, o.ms ?? (o.act ? 7000 : 3600));
+  const off = () => { if (!notes.includes(n)) return; notes = notes.filter((x) => x !== n); nsubs.forEach((f) => f()); }; setTimeout(off, o.ms ?? (o.act ? 7000 : 3600)); return off;
 }
 const NO: Note[] = [];
 export function Notices() {

@@ -52,13 +52,15 @@ export type Meaning = 'important' | 'beautiful' | 'evidence' | 'theory' | 'quest
 export type Anchor = { ch: number; b: number; o: number; side?: 'l' | 'r'; cfi?: string } | { page: number };
 export type RangeStyle = 'highlight' | 'underline' | 'wavy' | 'circle' | 'bracket' | 'strike';
 export type Mark = Rec & {
-  book: Id; kind: 'ink' | 'range' | 'note'; a: Anchor;
+  book: Id; kind: 'ink' | 'range' | 'note' | 'bookmark'; a: Anchor;
   /** ink: relative to the anchor, in ems of the reading size (text) or in PDF points (pdf) */
   strokes?: Stroke[];
   /** range: runs from the anchor to here */
   to?: { b: number; o: number }; style?: RangeStyle; color?: string; meaning?: Meaning; text?: string; before?: string; after?: string;
   rects?: number[][];
   note?: string; noteKind?: 'note' | 'question' | 'reference'; dy?: number;
+  /** words typed straight onto the page: where, in ink units from the anchor, and how large */
+  spot?: [number, number]; size?: number;
 };
 export type Quote = Rec & {
   book?: Id; poem?: Id; text: string; title: string; author: string; where?: string; page?: number; pos?: Pos; year?: string;

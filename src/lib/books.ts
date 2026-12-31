@@ -30,7 +30,10 @@ export async function seedSamples() {
   });
   setPrefs({ sampled: true }, true);
 }
+/** Puts right a sample note that early visitors were given with its handwriting off the edge of the page. */
+function mend() { const p = get('pages', 'spage'), s = p?.demo ? p.strokes : undefined; if (!s?.length || Math.min(...s.map((x) => x.pts[0])) < 400) return; quietly(() => { patch('pages', 'spage', { strokes: s.map((x) => ({ ...x, pts: x.pts.map((v, i) => (i % 3 === 0 ? v - 356 : i % 3 === 1 ? v + 132 : v)) })) }); }); }
 export async function seedPoems() {
+  mend();
   if (all('poems').some((p) => p.source.kind === 'anthology')) return;
   const r = await fetch(shelfUrl('poems.json')); if (!r.ok) return;
   const list = await r.json() as (Pick<Poem, 'title' | 'poet' | 'year' | 'lines' | 'lists' | 'translator' | 'original' | 'also' | 'about'>)[];

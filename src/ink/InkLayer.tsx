@@ -4,7 +4,7 @@ import { usePrefs } from '../lib/store';
 import type { InkPrefs, ToolChoice } from '../lib/prefs';
 import type { Id, Stroke, ToolName } from '../lib/types';
 import { IconButton, cx } from '../ui/kit';
-import { boxOf, caught, drawStroke, rub, shift, thin, type Box, type V } from './strokes';
+import { boxOf, caught, drawStroke, rub, shift, steady, thin, type Box, type V } from './strokes';
 
 /** Some ink and where it sits right now: x, y in this layer's pixels, k pixels to one unit of ink. */
 export type Placed = { id: Id; strokes: Stroke[]; x: number; y: number; k: number };
@@ -27,7 +27,7 @@ const NONE: Placed[] = [];
 export function InkLayer({ w, h, items, writing, tool, paper, dark, unit, pageKey, className, hide, printed, under, over, children, onStroke, onEdit, onTextAt, onClip, onTwo }: Props) {
   const ink = usePrefs().ink, lo = useRef<HTMLCanvasElement>(null), hi = useRef<HTMLCanvasElement>(null), wet = useRef<HTMLCanvasElement>(null), shown = hide ? NONE : items;
   const [sel, setSel] = useState<{ ids: Map<Id, Set<number>>; box: Box; dx: number; dy: number } | null>(null), live = useRef<Edit | null>(null);
-  const dpr = typeof devicePixelRatio === 'number' ? Math.min(2, Math.max(1, devicePixelRatio)) : 1;
+  const dpr = typeof devicePixelRatio === 'number' ? Math.min(2, Math.max(1, devicePixelRatio), Math.sqrt(7e6 / Math.max(1, w * h))) : 1;
   const ready = (c: HTMLCanvasElement | null, clear = true) => { if (!c) return null; const W = Math.round(w * dpr), H = Math.round(h * dpr); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); if (clear) g.clearRect(0, 0, w, h); return g; };
   const paint = useCallback(() => {
     const a = ready(lo.current), b = ready(hi.current); if (!a || !b) return; if (!hide) under?.(a);
@@ -47,10 +47,11 @@ export function InkLayer({ w, h, items, writing, tool, paper, dark, unit, pageKe
     const c = wet.current; if (!c || !writing) return;
     const fingers = new Map<number, [number, number]>(); let on: { id: number; pts: number[]; from: V; t: number } | null = null, two: { d: number; x: number; y: number } | null = null, lastPen = 0, moved: { x: number; y: number; dx: number; dy: number } | null = null, raf = 0;
     const at = (e: PointerEvent): V => { const r = c.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * c.clientWidth, ((e.clientY - r.top) / r.height) * c.clientHeight]; };
-    const force = (e: PointerEvent) => (e.pointerType === 'pen' ? Math.max(0.05, e.pressure) : 0);
+    /* A stylus knows how hard it is pressed. For a finger or a mouse, a quick line is a light one. */
+    let sp = 0.6, spT = 0; const force = (e: PointerEvent, dist = 0) => { if (e.pointerType === 'pen' && e.pressure > 0) return Math.max(0.08, Math.min(1, e.pressure * 1.15 + 0.06)); const dt = Math.max(1, e.timeStamp - spT); spT = e.timeStamp; if (!dist) return (sp = 0.6); sp += (Math.max(0.36, Math.min(0.74, 0.76 - (dist / dt) * 0.26)) - sp) * 0.28; return sp; };
     const g = () => ready(c)!; const now = () => st.current;
     const mine = (tool: ToolChoice): Stroke => { const { ink, unit } = now(), t = tool === 'shape' ? HELD : (tool as ToolName); return { tool: t, color: colorFor(ink, tool), w: (tool === 'shape' ? 2.1 : ink.widths[t]) * unit, o: ink.opacity[t], pts: on!.pts, ...(tool === 'shape' && { shape: ink.shape }) }; };
-    const draw = () => { raf = 0; if (!on) return; const { tool, unit } = now(), k = g(); if (tool === 'lasso' || tool === 'clip') { k.setLineDash([5, 5]); k.lineWidth = 1.6; k.strokeStyle = dark ? '#f4ecd8' : '#1b1b2a'; k.beginPath(); for (let i = 0; i < on.pts.length; i += 3) k[i ? 'lineTo' : 'moveTo'](on.pts[i], on.pts[i + 1]); if (tool === 'clip') { k.closePath(); k.fillStyle = 'rgba(255,190,80,.16)'; k.fill(); } k.stroke(); } else if (tool === 'eraser') { const p = on.pts; k.beginPath(); k.arc(p[p.length - 3], p[p.length - 2], 9 * Math.max(1, unit), 0, 7); k.lineWidth = 1.4; k.strokeStyle = dark ? '#f4ecd8' : '#1b1b2a'; k.stroke(); } else drawStroke(k, mine(tool), paper, true); };
+    const draw = () => { raf = 0; if (!on) return; const { tool, unit, ink } = now(), k = g(); if (tool === 'lasso' || tool === 'clip') { k.setLineDash([5, 5]); k.lineWidth = 1.6; k.strokeStyle = dark ? '#f4ecd8' : '#1b1b2a'; k.beginPath(); if (tool === 'clip' && ink.clip !== 'lasso') cutter(ink.clip, on.pts).forEach((q, i) => k[i ? 'lineTo' : 'moveTo'](q[0], q[1])); else for (let i = 0; i < on.pts.length; i += 3) k[i ? 'lineTo' : 'moveTo'](on.pts[i], on.pts[i + 1]); if (tool === 'clip') { k.closePath(); k.fillStyle = 'rgba(255,190,80,.16)'; k.fill(); } k.stroke(); } else if (tool === 'eraser') { const p = on.pts; k.beginPath(); k.arc(p[p.length - 3], p[p.length - 2], 9 * Math.max(1, unit), 0, 7); k.lineWidth = 1.4; k.strokeStyle = dark ? '#f4ecd8' : '#1b1b2a'; k.stroke(); } else drawStroke(k, mine(tool), paper, true); };
     const soon = () => { if (!raf) raf = requestAnimationFrame(draw); };
     const erase = (x: number, y: number) => { const { items, unit } = now(); let hit = false; const e: Edit = live.current ?? new Map(); for (const it of items) { const list = e.get(it.id) ?? it.strokes, X = (x - it.x) / it.k, Y = (y - it.y) / it.k, r = (9 * Math.max(1, unit)) / it.k; let any = false; const next = list.flatMap((s) => { const q = rub(s, X, Y, r); if (q) { any = true; return q; } return s; }); if (any) { e.set(it.id, next); hit = true; } } if (hit) { live.current = e; paintRef.current(); } };
     const cancel = () => { on = null; moved = null; g(); };
@@ -68,7 +69,7 @@ export function InkLayer({ w, h, items, writing, tool, paper, dark, unit, pageKe
     const move = (e: PointerEvent) => {
       if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (two && fingers.size >= 2) { const [a, b] = [...fingers.values()], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2; now().onTwo?.({ phase: 'move', dx: x - two.x, dy: y - two.y, scale: Math.hypot(a[0] - b[0], a[1] - b[1]) / two.d, x: two.x, y: two.y }); return; } }
       if (!on || e.pointerId !== on.id) return; e.preventDefault(); const { tool } = now(); if (moved) { const [x, y] = at(e); moved.dx = x - moved.x; moved.dy = y - moved.y; setSel((s) => s && { ...s, dx: moved!.dx, dy: moved!.dy }); return; }
-      const evs = e.getCoalescedEvents?.() ?? [e]; for (const q of evs.length ? evs : [e]) { const [x, y] = at(q), p = on.pts, n = p.length; if (tool === 'shape') { on.pts = [on.from[0], on.from[1], 0.5, x, y, 0.5]; continue; } if (Math.hypot(x - p[n - 3], y - p[n - 2]) < 0.7) continue; p.push(x, y, force(q)); if (tool === 'eraser') erase(x, y); } soon();
+      const evs = e.getCoalescedEvents?.() ?? [e]; for (const q of evs.length ? evs : [e]) { const [x, y] = at(q), p = on.pts, n = p.length; if (tool === 'shape' || (tool === 'clip' && now().ink.clip !== 'lasso')) { on.pts = [on.from[0], on.from[1], 0.5, x, y, 0.5]; continue; } const far = Math.hypot(x - p[n - 3], y - p[n - 2]); if (far < 0.7) continue; p.push(x, y, force(q, far)); if (tool === 'eraser') erase(x, y); } soon();
     };
     const up = (e: PointerEvent) => {
       const was = fingers.delete(e.pointerId); if (two && was) { if (fingers.size < 2) { two = null; now().onTwo?.({ phase: 'end', dx: 0, dy: 0, scale: 1, x: e.clientX, y: e.clientY }); } return; }
@@ -77,12 +78,12 @@ export function InkLayer({ w, h, items, writing, tool, paper, dark, unit, pageKe
       if (tool === 'text') { on = null; now().onTextAt?.(x, y); return; }
       if (tool === 'eraser') { on = null; g(); const ed = live.current; live.current = null; if (ed?.size) now().onEdit(ed); return; }
       if (tool === 'lasso' || tool === 'clip') {
-        on = null; g(); if (tap) return; const loop: V[] = []; for (let i = 0; i < p.length; i += 3) loop.push([p[i], p[i + 1]]); if (tool === 'clip') { now().onClip?.(loop); return; }
+        on = null; g(); if (tap) return; const loop: V[] = []; for (let i = 0; i < p.length; i += 3) loop.push([p[i], p[i + 1]]); if (tool === 'clip' && now().ink.clip !== 'lasso') { now().onClip?.(cutter(now().ink.clip, p)); return; } if (tool === 'clip') { now().onClip?.(loop); return; }
         const ids = new Map<Id, Set<number>>(); let box: Box | null = null; for (const it of items) { const poly = loop.map(([a, b]): V => [(a - it.x) / it.k, (b - it.y) / it.k]), held = new Set<number>(); it.strokes.forEach((s, i) => { if (caught(s, poly)) held.add(i); }); if (held.size) { ids.set(it.id, held); const q = boxOf(it.strokes.filter((_, i) => held.has(i))), z = { x0: q.x0 * it.k + it.x, x1: q.x1 * it.k + it.x, y0: q.y0 * it.k + it.y, y1: q.y1 * it.k + it.y }; box = box ? { x0: Math.min(box.x0, z.x0), x1: Math.max(box.x1, z.x1), y0: Math.min(box.y0, z.y0), y1: Math.max(box.y1, z.y1) } : z; } }
         setSel(box ? { ids, box, dx: 0, dy: 0 } : null); return;
       }
       if (tool === 'shape') { if (p.length < 6 || Math.hypot(p[3] - p[0], p[4] - p[1]) < 7) { cancel(); return; } }
-      const s = mine(tool); s.pts = tool === 'shape' ? p : thin(p, 0.32 * Math.max(1, unit)); on = null; now().onStroke(s);
+      const s = mine(tool); s.pts = tool === 'shape' ? p : thin(steady(p), 0.22 * Math.max(1, unit)); on = null; now().onStroke(s);
     };
     const lost = (e: PointerEvent) => { fingers.delete(e.pointerId); if (on?.id === e.pointerId) { if (now().tool === 'eraser' && live.current?.size) { const ed = live.current; live.current = null; now().onEdit(ed); } cancel(); } if (two && fingers.size < 2) { two = null; now().onTwo?.({ phase: 'end', dx: 0, dy: 0, scale: 1, x: 0, y: 0 }); } };
     const stop = (e: Event) => { if (now().tool !== 'hand') e.preventDefault(); };
@@ -96,6 +97,12 @@ export function InkLayer({ w, h, items, writing, tool, paper, dark, unit, pageKe
     <canvas ref={wet} className={cx('ink-wet', writing && tool !== 'hand' && 'ink-live', tool === 'eraser' && 'ink-erase')} style={size} aria-label={writing ? 'Writing surface' : undefined} aria-hidden={!writing} />
     {sel && <div className="ink-pick" style={{ left: Math.max(6, Math.min(w - 142, sel.box.x0 + sel.dx - 8)), top: Math.max(4, sel.box.y0 + sel.dy - 62) }}><IconButton icon="drop" label="Use this colour" size={19} onClick={() => lift((s) => ({ ...s, color: colorFor(ink, s.tool === 'highlighter' ? 'highlighter' : 'coloured') }))} /><IconButton icon="layers" label="Duplicate" size={19} onClick={() => lift((s, k) => [s, shift(s, 14 / k, 14 / k)])} /><IconButton icon="trash" label="Delete" size={19} onClick={() => { lift(() => null); setSel(null); }} /></div>}
   </div>;
+}
+/** The outline of a box or a ring, dragged from one corner to the other. */
+function cutter(how: 'rect' | 'circle' | 'lasso', p: number[]): V[] {
+  const x0 = Math.min(p[0], p[p.length - 3]), x1 = Math.max(p[0], p[p.length - 3]), y0 = Math.min(p[1], p[p.length - 2]), y1 = Math.max(p[1], p[p.length - 2]);
+  if (how === 'circle') return Array.from({ length: 48 }, (_, i): V => { const g = (i / 48) * Math.PI * 2; return [(x0 + x1) / 2 + (Math.cos(g) * (x1 - x0)) / 2, (y0 + y1) / 2 + (Math.sin(g) * (y1 - y0)) / 2]; });
+  const side = (a: V, b: V) => Array.from({ length: 12 }, (_, i): V => [a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12]); return [...side([x0, y0], [x1, y0]), ...side([x1, y0], [x1, y1]), ...side([x1, y1], [x0, y1]), ...side([x0, y1], [x0, y0])];
 }
 const boxW = (p: number[]) => { let a = Infinity, b = -Infinity; for (let i = 0; i < p.length; i += 3) { a = Math.min(a, p[i]); b = Math.max(b, p[i]); } return b - a; };
 const boxH = (p: number[]) => { let a = Infinity, b = -Infinity; for (let i = 1; i < p.length; i += 3) { a = Math.min(a, p[i]); b = Math.max(b, p[i]); } return b - a; };

@@ -53,3 +53,6 @@ export async function saveFile(name: string, data: Blob | string, type = 'text/p
   try { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); return true; } catch { return false; }
 }
 export async function copyText(t: string): Promise<boolean> { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
+
+/** Opens a page of the wider web in a new tab, as a real link so that no blocker minds. */
+export function openLink(url?: string) { if (!url || !/^https?:/i.test(url)) return; const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click(); }

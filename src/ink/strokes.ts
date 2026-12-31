@@ -1,4 +1,3 @@
-import { getStroke } from 'perfect-freehand';
 import { rng, hash } from '../art/pen';
 import { contrast, mix } from '../art/color';
 import type { ShapeName, Stroke, ToolName } from '../lib/types';
@@ -9,11 +8,8 @@ import type { ShapeName, Stroke, ToolName } from '../lib/types';
  */
 export type V = [number, number];
 export type Box = { x0: number; y0: number; x1: number; y1: number };
-type Hand = { size: number; thinning: number; smoothing: number; streamline: number; taper: number };
-const HANDS: Record<Exclude<ToolName, 'highlighter'>, Hand> = {
-  pencil: { size: 1.35, thinning: 0.52, smoothing: 0.5, streamline: 0.38, taper: 1.4 }, pen: { size: 1.12, thinning: 0.3, smoothing: 0.55, streamline: 0.42, taper: 0.4 },
-  coloured: { size: 1.1, thinning: 0.42, smoothing: 0.45, streamline: 0.32, taper: 0.7 }, crayon: { size: 1.05, thinning: 0.2, smoothing: 0.4, streamline: 0.3, taper: 0 },
-};
+type Hand = { size: number; thin: number; taper: number };
+const HANDS: Record<Exclude<ToolName, 'highlighter'>, Hand> = { pencil: { size: 1.28, thin: 0.5, taper: 1.6 }, pen: { size: 1.2, thin: 0.3, taper: 0.7 }, coloured: { size: 1.2, thin: 0.42, taper: 0.8 }, crayon: { size: 1.12, thin: 0.2, taper: 0 } };
 
 /* ---------- paper tooth ---------- */
 const N = 168;
@@ -25,7 +21,7 @@ function toothMap(): Float32Array {
   layer(84, 0.46); layer(42, 0.34); layer(12, 0.2); return (tooth = t);
 }
 const step = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const GRAIN: Record<string, (t: number, n: number) => number> = { pencil: (t, n) => 0.34 + 0.62 * step(0.26, 0.6, t) * (0.72 + 0.28 * n), coloured: (t, n) => 0.12 + 0.86 * step(0.3, 0.58, t) * (0.8 + 0.2 * n), crayon: (t, n) => step(0.36, 0.5, t) * (0.86 + 0.14 * n) };
+const GRAIN: Record<string, (t: number, n: number) => number> = { pencil: (t, n) => 0.58 + 0.4 * step(0.22, 0.56, t) * (0.7 + 0.3 * n), coloured: (t, n) => 0.12 + 0.86 * step(0.3, 0.58, t) * (0.8 + 0.2 * n), crayon: (t, n) => step(0.36, 0.5, t) * (0.86 + 0.14 * n) };
 const patterns = new Map<string, CanvasPattern>();
 function grain(ctx: CanvasRenderingContext2D, tool: string, color: string): CanvasPattern | string {
   const key = tool + color, hit = patterns.get(key); if (hit) return hit; if (typeof document === 'undefined') return color;
@@ -36,15 +32,29 @@ function grain(ctx: CanvasRenderingContext2D, tool: string, color: string): Canv
 
 /* ---------- outlines ---------- */
 const triples = (p: number[]): number[][] => { const o: number[][] = []; for (let i = 0; i < p.length; i += 3) o.push([p[i], p[i + 1], p[i + 2]]); return o; };
-function toPath(poly: number[][], into = new Path2D()): Path2D {
-  if (poly.length < 3) return into; into.moveTo(poly[0][0], poly[0][1]);
-  for (let i = 1; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; into.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } into.closePath(); return into;
+/** A line of changing thickness, as simple shapes that all wind the same way, so ink never has a hole in it where a letter doubles back. */
+export type Ribbon = { polys: V[][]; dots: [number, number, number][] };
+function ribbon(pts: number[][], tool: ToolName, w: number): Ribbon {
+  const h = HANDS[tool === 'highlighter' ? 'crayon' : tool], R = (w * h.size) / 2, out: Ribbon = { polys: [], dots: [] }, P: number[][] = [];
+  for (const p of pts) { const l = P[P.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.04) P.push([p[0], p[1], p[2] || 0.5]); }
+  if (P.length < 2) { if (P.length) out.dots.push([P[0][0], P[0][1], R * 1.2]); return out; }
+  const n = P.length, d: number[] = [], u: V[] = []; let len = 0; for (let i = 0; i < n - 1; i++) { const x = P[i + 1][0] - P[i][0], y = P[i + 1][1] - P[i][1], l = Math.hypot(x, y); d.push(l); u.push([x / l, y / l]); len += l; }
+  /* The direction of travel through each point; a sharp corner keeps two of them. */
+  const T: [V, V][] = P.map((_, i) => { if (!i) return [u[0], u[0]]; if (i === n - 1) return [u[n - 2], u[n - 2]]; const a = u[i - 1], b = u[i]; if (a[0] * b[0] + a[1] * b[1] < 0.2) return [a, b]; const x = a[0] * d[i] + b[0] * d[i - 1], y = a[1] * d[i] + b[1] * d[i - 1], l = Math.hypot(x, y) || 1; return [[x / l, y / l], [x / l, y / l]]; });
+  const Q: number[][] = [], tap = Math.min(h.taper * w, len * 0.2), rad = (p: number, s: number) => R * (1 + h.thin * (p - 0.5) * 2) * (tap > 0.01 ? Math.min(1, 0.45 + (0.55 * s) / tap, 0.45 + (0.55 * (len - s)) / tap) : 1); let run = 0; Q.push([P[0][0], P[0][1], rad(P[0][2], 0)]);
+  for (let i = 0; i < n - 1; i++) {
+    const a = P[i], b = P[i + 1], l = d[i], ta = T[i][1], tb = T[i + 1][0], bend = ta[0] * tb[0] + ta[1] * tb[1], steps = Math.max(bend > 0.9985 ? 1 : 2, Math.min(14, Math.ceil(l / (bend > 0.9985 ? 9 : 1.5))));
+    for (let k = 1; k <= steps; k++) { const t = k / steps, t2 = t * t, t3 = t2 * t, h0 = 2 * t3 - 3 * t2 + 1, h1 = t3 - 2 * t2 + t, h2 = 3 * t2 - 2 * t3, h3 = t3 - t2; Q.push([h0 * a[0] + h1 * ta[0] * l + h2 * b[0] + h3 * tb[0] * l, h0 * a[1] + h1 * ta[1] * l + h2 * b[1] + h3 * tb[1] * l, rad(a[2] + (b[2] - a[2]) * t, run + l * t)]); } run += l;
+  }
+  const seg: [number, number, number][] = []; for (let i = 0; i < Q.length - 1; i++) { const x = Q[i + 1][0] - Q[i][0], y = Q[i + 1][1] - Q[i][1], l = Math.hypot(x, y) || 1e-6; seg.push([x / l, y / l, l]); }
+  let L: V[] = [], Z: V[] = []; const add = (q: number[], x: number, y: number) => { L.push([q[0] - y * q[2], q[1] + x * q[2]]); Z.push([q[0] + y * q[2], q[1] - x * q[2]]); }, end = () => { if (L.length > 1) out.polys.push([...L, ...Z.reverse()]); L = []; Z = []; };
+  add(Q[0], seg[0][0], seg[0][1]); out.dots.push([Q[0][0], Q[0][1], Q[0][2]]);
+  for (let i = 1; i < Q.length - 1; i++) { const a = seg[i - 1], b = seg[i], c = a[0] * b[0] + a[1] * b[1], s = Math.abs(a[0] * b[1] - a[1] * b[0]); if (c < 0.6 || s * Q[i][2] > Math.min(a[2], b[2]) * 0.9) { add(Q[i], a[0], a[1]); end(); out.dots.push([Q[i][0], Q[i][1], Q[i][2]]); add(Q[i], b[0], b[1]); } else { const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1; add(Q[i], x / l, y / l); } }
+  const e = Q[Q.length - 1], z = seg[seg.length - 1]; add(e, z[0], z[1]); end(); out.dots.push([e[0], e[1], e[2]]); return out;
 }
-function ribbon(pts: number[][], tool: ToolName, w: number, live = false): number[][] {
-  const h = HANDS[tool === 'highlighter' ? 'crayon' : tool], felt = pts.some((p) => p[2] > 0 && p[2] !== 0.5);
-  if (pts.length === 1) { const [x, y] = pts[0], r = (w * h.size) / 2; return Array.from({ length: 10 }, (_, i) => [x + Math.cos((i * Math.PI) / 5) * r, y + Math.sin((i * Math.PI) / 5) * r]); }
-  return getStroke(pts.map((p) => [p[0], p[1], p[2] || 0.5]), { size: w * h.size * (felt ? 1.25 : 1), thinning: h.thinning, smoothing: h.smoothing, streamline: h.streamline, simulatePressure: !felt, last: !live, start: { taper: h.taper * w, cap: true }, end: { taper: h.taper * w, cap: true } });
-}
+function toPath(r: Ribbon, into: Path2D): Path2D { for (const p of r.polys) { into.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) into.lineTo(p[i][0], p[i][1]); into.closePath(); } for (const [x, y, q] of r.dots) { into.moveTo(x + q, y); into.arc(x, y, q, 0, Math.PI * 2, true); into.closePath(); } return into; }
+/** Takes the tremble out of raw points without moving either end. */
+export function steady(p: number[]): number[] { if (p.length < 12) return p; const o = [...p]; for (let i = 3; i < p.length - 3; i++) o[i] = (p[i - 3] + 2 * p[i] + p[i + 3]) / 4; return o; }
 
 /** A ruler would be perfect; a hand is not. The same shape always wobbles the same way. */
 export function shapeLines(s: Stroke): V[][] {
@@ -61,7 +71,7 @@ export function shapeLines(s: Stroke): V[][] {
 const paths = new WeakMap<Stroke, Path2D>();
 function outline(s: Stroke, live: boolean): Path2D {
   const hit = !live && paths.get(s); if (hit) return hit; const out = new Path2D();
-  if (s.shape) for (const l of shapeLines(s)) toPath(ribbon(l.map(([x, y], i) => [x, y, 0.5 + 0.12 * Math.sin(i * 0.9)]), s.tool, s.w), out); else toPath(ribbon(triples(s.pts), s.tool, s.w, live), out);
+  if (s.shape) for (const l of shapeLines(s)) toPath(ribbon(l.map(([x, y], i) => [x, y, 0.5 + 0.12 * Math.sin(i * 0.9)]), s.tool, s.w), out); else toPath(ribbon(triples(live ? steady(s.pts) : s.pts), s.tool, s.w), out);
   if (!live) paths.set(s, out); return out;
 }
 /** Dark ink on dark paper turns pale so it can still be read. The saved colour never changes. */
@@ -72,7 +82,7 @@ export function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, paper = '#f
   if (s.tool === 'highlighter') {
     ctx.strokeStyle = color; ctx.lineWidth = s.w; ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.beginPath(); const p = s.shape ? shapeLines(s)[0].flatMap(([x, y]) => [x, y, 0.5]) : s.pts; ctx.moveTo(p[0], p[1]);
     if (p.length === 3) ctx.lineTo(p[0] + s.w * 0.6, p[1]); for (let i = 3; i < p.length; i += 3) { const n = i + 3 < p.length; ctx.quadraticCurveTo(p[i], p[i + 1], n ? (p[i] + p[i + 3]) / 2 : p[i], n ? (p[i + 1] + p[i + 4]) / 2 : p[i + 1]); } ctx.stroke();
-  } else { const path = outline(s, live); ctx.fillStyle = s.tool === 'pen' ? color : grain(ctx, s.tool, color); ctx.fill(path); if (s.tool === 'pencil') { ctx.globalAlpha *= 0.3; ctx.fillStyle = color; ctx.fill(path); } }
+  } else { const path = outline(s, live); ctx.fillStyle = s.tool === 'pen' ? color : grain(ctx, s.tool, color); ctx.fill(path); if (s.tool === 'pencil') { ctx.globalAlpha *= 0.42; ctx.fillStyle = color; ctx.fill(path); } }
   ctx.restore();
 }
 

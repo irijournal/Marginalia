@@ -2,7 +2,7 @@ import type { ThemeSeed } from './themes';
 import type { RangeStyle, ShapeName, ToolName } from './types';
 
 export type ToolChoice = ToolName | 'eraser' | 'lasso' | 'shape' | 'text' | 'clip' | 'hand';
-export type InkPrefs = { tool: ToolChoice; colors: Partial<Record<ToolName | 'shape', string>>; widths: Record<ToolName, number>; opacity: Record<ToolName, number>; shape: ShapeName; own: string[]; snap: boolean; penOnly: boolean; mark: RangeStyle };
+export type InkPrefs = { tool: ToolChoice; colors: Partial<Record<ToolName | 'shape', string>>; widths: Record<ToolName, number>; opacity: Record<ToolName, number>; shape: ShapeName; own: string[]; snap: boolean; penOnly: boolean; mark: RangeStyle; meaning: string; clip: 'lasso' | 'rect' | 'circle' };
 export type Prefs = {
   up: number;
   theme: string; themes: ThemeSeed[]; mode: 'theme' | 'light' | 'dark' | 'sepia';
@@ -37,7 +37,7 @@ export const DEFAULT_PREFS: Prefs = {
   reading: { face: 'Literata', size: 19, lead: 1.62, width: 34, spread: 'auto', paper: 'theme', turn: true, justify: false, left: false, right: false, view: 'annotated', pageNumbers: true, ruler: false },
   poetry: { face: 'IM Fell Double Pica', size: 23, lead: 1.55, align: 'left', focus: false },
   ink: {
-    tool: 'pencil', colors: {}, shape: 'circle', own: [], snap: true, penOnly: false, mark: 'highlight',
+    tool: 'pencil', colors: {}, shape: 'circle', own: [], snap: true, penOnly: false, mark: 'highlight', meaning: 'important', clip: 'lasso',
     widths: { pencil: 1.7, pen: 2, coloured: 4, crayon: 7, highlighter: 18 }, opacity: { pencil: 0.9, pen: 1, coloured: 0.85, crayon: 0.9, highlighter: 0.42 },
   },
   voice: { rate: 1 }, fig: { on: true, tone: 'simple', back: 'never', recall: false },
