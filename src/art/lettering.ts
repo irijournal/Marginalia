@@ -1,7 +1,7 @@
 import { esc, type Rand } from './pen';
 
 /** Display faces used as "hand lettering" on spines, covers and shop signs. All open-licensed. */
-export type Face = { family: string; caps?: boolean; tight?: number; tall?: number };
+export type Face = { family: string; caps?: boolean; tight?: number; tall?: number; /** joined-up faces keep their own spacing */ flow?: boolean };
 export const FACES = {
   amarante: { family: 'Amarante', tight: 1.02 },
   londrina: { family: 'Londrina Solid', caps: true, tight: 0.98 },
@@ -17,7 +17,7 @@ export const FACES = {
   sancreek: { family: 'Sancreek', caps: true },
   abril: { family: 'Abril Fatface' },
   barriecito: { family: 'Barriecito', caps: true },
-  sue: { family: 'Sue Ellen Francisco', caps: true, tight: 0.92 },
+  sue: { family: 'Sue Ellen Francisco', caps: true, flow: true },
   jolly: { family: 'Jolly Lodger' },
   uncial: { family: 'Uncial Antiqua' },
   macondo: { family: 'Macondo Swash Caps' },
@@ -26,8 +26,8 @@ export const FACES = {
   surfer: { family: 'Original Surfer' },
   quest: { family: 'Mystery Quest' },
   fell: { family: 'IM Fell Double Pica' },
-  hand: { family: 'Mynerve' },
-  grace: { family: 'Covered By Your Grace' },
+  hand: { family: 'Mynerve', flow: true },
+  grace: { family: 'Covered By Your Grace', flow: true },
 } satisfies Record<string, Face>;
 export type FaceKey = keyof typeof FACES;
 
@@ -129,6 +129,11 @@ export function lettering(r: Rand, text: string, box: LetterBox, o: LetterOption
     const common = `font-family="'${face.family}', serif" font-size="${l.size.toFixed(1)}"`;
     if (!latin(l.text)) {
       svg += `<text ${common} x="${(x0 + w / 2).toFixed(1)}" y="${base.toFixed(1)}" text-anchor="middle" fill="${o.color}">${esc(l.text)}</text>`;
+      continue;
+    }
+    if (face.flow) {
+      const tilt = r.range(-1.1, 1.1) * j;
+      svg += `<text ${common} x="${x0.toFixed(1)}" y="${base.toFixed(1)}" fill="${o.color}" transform="rotate(${tilt.toFixed(1)} ${(x0 + w / 2).toFixed(0)} ${base.toFixed(0)})">${esc(l.text)}</text>`;
       continue;
     }
     const chars = [...l.text];

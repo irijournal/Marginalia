@@ -343,8 +343,8 @@ function band(c: Ctx, W: number, D: number, y: number, color: string) {
 
 /* ---------- the whole building ---------- */
 
-export function drawBuilding(spec: BuildingSpec): Drawn {
-  const { wall, pal, state } = spec;
+/** Plot size, worked out before anything is drawn, so the street can be laid out cheaply. */
+function plot(spec: BuildingSpec) {
   const seed = spec.id + '|' + spec.title;
   const r = rng(seed + 'plan');
   const words = spec.title.split(/\s+/).length;
@@ -352,6 +352,13 @@ export function drawBuilding(spec: BuildingSpec): Drawn {
   const W = spec.w ?? Math.round({ classic: r.range(134, 160), author: r.range(136, 162), vertical: r.range(92, 106), shop: r.range(178, 204), balcony: r.range(146, 170), ornate: r.range(118, 138) }[plan]);
   const H = spec.h ?? Math.round({ classic: r.range(440, 540), author: r.range(470, 560), vertical: r.range(420, 540), shop: r.range(410, 480), balcony: r.range(450, 540), ornate: r.range(460, 560) }[plan]);
   const D = Math.round(r.range(17, 26));
+  return { seed, r, plan, W, H, D };
+}
+export const measureBuilding = (spec: BuildingSpec) => { const { W, H, D } = plot(spec); return { w: W, h: H, d: D }; };
+
+export function drawBuilding(spec: BuildingSpec): Drawn {
+  const { wall, pal, state } = spec;
+  const { seed, r, plan, W, H, D } = plot(spec);
   const ink = pal.line;
   const p = new Pen({ seed, ink, weight: spec.weight ?? 1.7, texture: spec.texture ?? 1, wobble: spec.wobble ?? 1 });
   const dark = mix(wall.base, ink, 0.34), light = mix(wall.base, pal.paper, 0.26);
