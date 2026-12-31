@@ -42,10 +42,10 @@ function MarkList({ d, to }: { d: Desk; to: (p: Pos, end?: { b: number; o: numbe
     <ul className="toc mt-3">{shown.map((m) => <li key={m.id}><button type="button" onClick={() => to(m.a as Pos, m.to)}><span className="mark-row" style={{ '--c': markColor(m) } as CSSProperties}><i /><span>{m.kind === 'ink' ? <InkThumb strokes={m.strokes ?? []} paper={theme.ui.paper} /> : <>{m.text && <span className="line-clamp-3">{m.text}</span>}{m.note && <span className="hand block text-[1.06rem]">{m.note}</span>}</>}{isPage(m.a as Pos) && <small className="text-soft">Page {(m.a as { page: number }).page}</small>}</span></span></button></li>)}</ul></>;
 }
 function Find({ e, to }: { e: Engine; to: (p: Pos, end?: { b: number; o: number }) => void }) {
-  const [q, setQ] = useState(''), [hits, setHits] = useState<Hit[] | null>(null), eng = useRef(e); eng.current = e;
-  useEffect(() => { if (q.trim().length < 2) { setHits(null); return; } let off = false; const t = setTimeout(() => void eng.current.find(q).then((h) => { if (!off) setHits(h); }), 220); return () => { off = true; clearTimeout(t); }; }, [q]);
+  const [q, setQ] = useState(''), [hits, setHits] = useState<Hit[] | null>(null), [far, setFar] = useState(''), eng = useRef(e); eng.current = e;
+  useEffect(() => { if (q.trim().length < 2) { setHits(null); return; } let off = false; const t = setTimeout(() => { setHits(null); void eng.current.find(q, (s) => { if (!off) setFar(s); }, () => off).then((h) => { if (!off) { setHits(h); setFar(''); } }); }, 220); return () => { off = true; clearTimeout(t); }; }, [q]);
   return <><Input data-autofocus type="search" enterKeyHint="search" aria-label="Search in this book" placeholder="A word or a phrase" value={q} onChange={(x) => setQ(x.target.value)} />
-    <p className="my-2 text-soft" role="status">{hits ? (hits.length >= 200 ? 'More than 200 places. Try a longer phrase.' : hits.length ? plural(hits.length, 'place') : 'Those words are not in this book. Check the spelling, or try fewer of them.') : ''}</p>
+    <p className="my-2 text-soft" role="status">{hits ? (hits.length >= 200 ? 'More than 200 places. Try a longer phrase.' : hits.length ? plural(hits.length, 'place') : 'Those words are not in this book. Check the spelling, or try fewer of them.') : far}</p>
     <ul className="toc">{hits?.map((h, i) => <li key={i}><button type="button" onClick={() => to(h.pos, h.to)}><span className="block leading-snug">{h.text.slice(0, h.at)}<mark>{h.text.slice(h.at, h.at + h.len)}</mark>{h.text.slice(h.at + h.len)}</span><small className="text-soft">{h.where}</small></button></li>)}</ul></>;
 }
 
@@ -62,12 +62,13 @@ export function TypeSheet({ d, e, phone }: { d: Desk; e: Engine; phone: boolean 
       <Slider label="Line spacing" min={1.25} max={2.2} step={0.05} value={r.lead} onChange={(lead) => set({ lead })} show={(v) => v.toFixed(2)} />
       {!phone && <Slider label="Line length" min={22} max={44} step={1} value={r.width} onChange={(width) => set({ width })} />}
     </>}
+    {e.zoom && <Slider label="How close" min={1} max={e.zoom.max} step={0.05} value={e.zoom.z} onChange={e.zoom.set} show={(v) => Math.round(v * 100) + '%'} />}
     {!phone && <Field label="Pages side by side"><Choice small label="Pages side by side" value={r.spread} onChange={(spread) => set({ spread })} options={[{ v: 'auto', t: 'When there is room' }, { v: 'one', t: 'One' }, { v: 'two', t: 'Two' }]} /></Field>}
     <Field label="My marks"><Choice small label="My marks" value={d.view} onChange={(v) => { d.setView(v); if (v === 'writing') d.setPanel(null); }} options={[{ v: 'original', t: 'Hidden' }, { v: 'annotated', t: 'Shown' }, { v: 'writing', t: 'Writing' }]} /></Field>
     <div className="grid sm:grid-cols-2">
       {!phone && <><Toggle label="Wide left margin" on={r.left} onChange={(left) => set({ left })} /><Toggle label="Wide right margin" on={r.right} onChange={(right) => set({ right })} /></>}
       {flow && <><Toggle label="Reading guide" hint="Shows four lines at a time." on={r.ruler} onChange={(ruler) => set({ ruler })} /><Toggle label="Even right edge" on={r.justify} onChange={(justify) => set({ justify })} /></>}
-      <Toggle label="Page numbers" on={r.pageNumbers} onChange={(pageNumbers) => set({ pageNumbers })} /><Toggle label="Pages turn" hint="Lifts each sheet away." on={r.turn} onChange={(turn) => set({ turn })} />
+      {!flow && phone && <Toggle label="Trim the white edges" hint="Makes the words as large as the screen allows." on={r.trim !== false} onChange={(trim) => set({ trim })} />}<Toggle label="Page numbers" on={r.pageNumbers} onChange={(pageNumbers) => set({ pageNumbers })} /><Toggle label="Pages turn" hint="Lifts each sheet away." on={r.turn} onChange={(turn) => set({ turn })} />
     </div>
   </div></Sheet>;
 }
@@ -101,10 +102,11 @@ export function EndSheet({ d }: { d: Desk }) {
 /* ---------- taking pages with you ---------- */
 export function ExportSheet({ d, e }: { d: Desk; e: Engine }) {
   const [busy, setBusy] = useState(''), n = d.marks.filter((m) => m.kind !== 'bookmark').length, close = () => d.setPanel(null);
-  const run = async (how: 'png' | 'pdf') => { setBusy(how === 'png' ? 'Making a picture of this page…' : 'Gathering your pages…'); try { await e.exportAs(how, setBusy); close(); say('Saved.'); } catch (x) { say(x instanceof Error && x.message ? x.message : 'That could not be saved here. Try one page at a time.', { kind: 'warn' }); } setBusy(''); };
+  const run = async (how: 'png' | 'pdf' | 'all') => { setBusy(how === 'png' ? 'Making a picture of this page…' : 'Gathering your pages…'); try { await e.exportAs(how, setBusy); close(); say('Saved.'); } catch (x) { say(x instanceof Error && x.message ? x.message : 'That could not be saved here. Try one page at a time.', { kind: 'warn' }); } setBusy(''); };
   return <Sheet title="Take pages with you" onClose={close}><div className="stack">
     <button type="button" className="take" disabled={!!busy} onClick={() => void run('png')}><Icon name="read" size={26} /><span><b>This page as a picture</b><small>With everything in its margins.</small></span></button>
     <button type="button" className="take" disabled={!!busy || !n} onClick={() => void run('pdf')}><Icon name="layers" size={26} /><span><b>Every page I marked, as a PDF</b><small>{n ? `${plural(n, 'mark')} across the book. The original file is not changed.` : 'There are no marks in this book yet.'}</small></span></button>
+    {e.kind === 'pdf' && <button type="button" className="take" disabled={!!busy || !n} onClick={() => void run('all')}><Icon name="download" size={26} /><span><b>The whole PDF, with my marks on it</b><small>A new copy. Its words can still be searched and copied.</small></span></button>}
     <p className="min-h-6 text-soft" role="status">{busy}</p>
   </div></Sheet>;
 }

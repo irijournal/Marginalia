@@ -5,9 +5,8 @@ import { go } from '../lib/router';
 import { lastRead, loadFlow, stateWord, touchBook } from '../lib/books';
 import type { Book, Flow } from '../lib/types';
 import { Front } from '../ui/BookArt';
-import { Icon } from '../ui/icons';
-import { Button, Empty, Page, cx, mins, plural, useTheme } from '../ui/kit';
-import { readingPaper } from '../lib/themes';
+import { Button, Empty, Page, cx, mins, plural } from '../ui/kit';
+import { Away, Waiting } from '../reader/Away';
 
 const FlowReader = lazy(() => import('../reader/FlowReader').then((m) => ({ default: m.FlowReader })));
 const PdfReader = lazy(() => import('../reader/PdfReader').then((m) => ({ default: m.PdfReader })));
@@ -26,8 +25,6 @@ function Open({ book, jump }: { book: Book; jump?: string }) {
   if (pdf) return <Suspense fallback={<Waiting book={book} />}><PdfReader book={book} jump={jump} /></Suspense>;
   return flow ? <Suspense fallback={<Waiting book={book} />}><FlowReader book={book} flow={flow} jump={jump} /></Suspense> : <Waiting book={book} />;
 }
-export function Waiting({ book }: { book: Book }) { const t = useTheme(), p = readingPaper(usePrefs().reading.paper, t); return <div className="fixed inset-0 grid place-items-center" style={{ background: p.paper, color: p.ink }} aria-busy><p className="hand text-xl">Opening {book.title}…</p></div>; }
-function Away({ title, text, link }: { title: string; text: string; link?: string }) { return <div className="grid min-h-dvh place-items-center bg-paper p-6"><Empty motif="key" title={title} act={<>{link && <a className="btn btn-solid" href={link} target="_blank" rel="noopener noreferrer"><Icon name="link" size={18} />Open the page</a>}<Button icon="town" look={link ? 'line' : 'solid'} onClick={() => go('town')}>Back to the town</Button></>}>{text}</Empty></div>; }
 
 const SPANS = [5, 10, 15, 25, 45];
 /** The table by the lamp: the book you had open, and one button. */

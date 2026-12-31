@@ -8,7 +8,7 @@ import { cx } from '../ui/kit';
 import { markColor, type Desk } from './desk';
 
 export type NoteSpot = { m: Mark; x: number; y: number; side: 'l' | 'r'; typed?: boolean };
-type G = { phone: boolean; ml: number; mr: number; extra: number; paperW: number; xs: number[]; colW: number; cols: number; font: number; openL: boolean; openR: boolean; k: number };
+type G = { phone: boolean; ml: number; mr: number; extra: number; /** when the two sides differ */ extraR?: number; paperW: number; xs: number[]; colW: number; cols: number; font: number; openL: boolean; openR: boolean; k: number };
 
 /** Where there is already handwriting in a margin, so that typed notes can keep out of its way. */
 export function inkIn(side: 'l' | 'r', items: Placed[], geo: Pick<G, 'xs' | 'colW' | 'cols'>): [number, number][] {
@@ -32,7 +32,7 @@ export const offEdge = (it: Placed, geo: Pick<G, 'phone' | 'paperW'>) => { if (g
 /** Small page flags where something has been written just out of sight. Tapping one slides the paper over. */
 export function Flags({ notes, items, geo, d }: { notes: NoteSpot[]; items: Placed[]; geo: G; d: Desk }) {
   const list = useMemo(() => {
-    const all: { side: 'l' | 'r'; y: number; c: string }[] = [], L = geo.phone ? geo.extra + 12 : 0, R = geo.phone ? geo.paperW - geo.extra - 12 : 0;
+    const all: { side: 'l' | 'r'; y: number; c: string }[] = [], L = geo.phone ? geo.extra + 12 : 0, R = geo.phone ? geo.paperW - (geo.extraR ?? geo.extra) - 12 : 0;
     if (geo.phone) for (const it of items) { const b = boxOf(it.strokes), x0 = it.x + b.x0 * it.k, x1 = it.x + b.x1 * it.k, y = it.y + ((b.y0 + b.y1) / 2) * it.k, c = it.strokes[0].color; if (x1 < L + 14) all.push({ side: 'l', y, c }); else if (x0 > R - 14) all.push({ side: 'r', y, c }); }
     else for (const it of items) if (offEdge(it, geo)) { const b = boxOf(it.strokes); all.push({ side: it.x + b.x0 * it.k < 2 ? 'l' : 'r', y: it.y + ((b.y0 + b.y1) / 2) * it.k, c: it.strokes[0].color }); }
     for (const n of notes) if (!n.typed && (geo.phone || !(n.side === 'l' ? geo.openL : geo.openR))) all.push({ side: n.side, y: n.y + geo.font * 0.7, c: markColor(n.m) });

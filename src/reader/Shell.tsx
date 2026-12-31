@@ -53,7 +53,7 @@ export function Shell({ d, e, hands, geo, css, stage, dark, children }: { d: Des
     {!show && !writing && !listening && !picked && !phone && <button type="button" className="sr-only focus:not-sr-only" onClick={() => d.setBars(true)}>Show the tools</button>}
     {writing && <Tray side={phone ? { l: d.slide === 'l', r: d.slide === 'r' } : undefined} onSide={(s) => d.setSlide(d.slide === s ? 'c' : s)} left={<IconButton icon="check" label="Finish writing" side="top" className="tray-done" onClick={() => d.setView('annotated')} />} right={<><IconButton icon="undo" label="Undo" side="top" disabled={!d.hist.canUndo} onClick={d.hist.undo} /><IconButton icon="redo" label="Redo" side="top" disabled={!d.hist.canRedo} onClick={d.hist.redo} /></>} />}
     {listening && <ListenBar v={voice} e={e} onClose={() => { voice.stop(); setListening(false); }} d={d} />}
-    {picked && !picked.clip && !writing && <Pick key={picked.mark ?? 'new'} d={d} p={picked} stage={stage} listen={canSpeak() && !isPage(picked.a as Pos) ? () => { setListening(true); d.setBars(false); void voice.from(picked.a as { ch: number; b: number; o: number }); } : undefined} />}
+    {picked && !picked.clip && !writing && <Pick key={picked.mark ?? 'new'} d={d} p={picked} stage={stage} listen={canSpeak() && (picked.say || !isPage(picked.a as Pos)) ? () => { setListening(true); d.setBars(false); void voice.from(picked.say ?? (picked.a as { ch: number; b: number; o: number })); } : undefined} />}
     {picked?.clip && <ClipSheet d={d} p={picked} />}
     {d.noting && <NoteSheet key={'fresh' in d.noting ? 'fresh' : d.noting.id} d={d} />}
     {(d.panel === 'contents' || d.panel === 'find') && <Contents d={d} e={e} start={d.panel === 'find' ? 'find' : 'toc'} />}

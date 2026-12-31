@@ -16,11 +16,13 @@ export type Engine = {
   /** the first place that is no longer on this page */
   until?: Pos;
   turn: (d: 1 | -1) => void; to: (p: Pos, flash?: { b: number; o: number }) => void; toFrac: (f: number) => void; fracLabel: (f: number) => string;
-  toc: { title: string; pos: Pos; depth: number }[]; tocAt: number; find: (q: string) => Promise<Hit[]>; passage: () => Promise<Passage>;
+  toc: { title: string; pos: Pos; depth: number }[]; tocAt: number; find: (q: string, tell?: (s: string) => void, stop?: () => boolean) => Promise<Hit[]>; passage: () => Promise<Passage>;
+  /** how close a printed page is held */
+  zoom?: { z: number; max: number; set: (z: number) => void };
   /** a picture of this page, or every page that carries a mark */
-  exportAs: (how: 'png' | 'pdf', tell: (s: string) => void) => Promise<void>; reel: Reel;
+  exportAs: (how: 'png' | 'pdf' | 'all', tell: (s: string) => void) => Promise<void>; reel: Reel;
 };
-export type Picked = { mark?: Id; text: string; a: Anchor; to?: { b: number; o: number }; rects?: number[][]; box: { x: number; y: number; w: number; h: number }; where: string; before?: string; after?: string; clip?: Clipping };
+export type Picked = { mark?: Id; text: string; /** the page number as it is printed */ folio?: string; /** where a voice would begin */ say?: { ch: number; b: number; o: number }; a: Anchor; to?: { b: number; o: number }; rects?: number[][]; box: { x: number; y: number; w: number; h: number }; where: string; before?: string; after?: string; clip?: Clipping };
 export type Clipping = { src: string; w: number; h: number };
 export type Panel = 'contents' | 'find' | 'type' | 'notebook' | 'session' | 'end' | 'export' | null;
 
@@ -41,10 +43,10 @@ export const colorOf = (meaning?: Meaning, fallback = '#F2C230') => getPrefs().m
 export const markColor = (m: Pick<Mark, 'color' | 'meaning' | 'kind' | 'noteKind' | 'strokes'>) => m.color || (m.meaning ? colorOf(m.meaning) : m.kind === 'ink' ? m.strokes?.[0]?.color ?? '#3B3A44' : m.kind === 'note' ? (m.noteKind === 'question' ? colorOf('question') : m.noteKind === 'reference' ? colorOf('evidence') : '#8E93B5') : colorOf());
 export function addRange(d: Desk, p: Picked, style: RangeStyle, meaning?: Meaning, color?: string): Mark { const m = d.hist.run([], () => put('marks', { book: d.book.id, kind: 'range', a: p.a, to: p.to, rects: p.rects, style, meaning, color, text: p.text, before: p.before, after: p.after })); note('mark', d.book.id); if (meaning === 'question') note('question', d.book.id); return m; }
 export function addNote(d: Desk, a: Anchor, text: string, kind: Mark['noteKind'] = 'note', extra: Partial<Mark> = {}): Mark { const m = d.hist.run([], () => put('marks', { book: d.book.id, kind: 'note', a, note: text, noteKind: kind, ...extra })); note(kind === 'question' ? 'question' : 'note', d.book.id); return m; }
-export function keepQuote(book: Book, p: Pick<Picked, 'text' | 'a' | 'where'> & { mark?: Id; meaning?: Meaning; image?: string; iw?: number; ih?: number }): Quote {
+export function keepQuote(book: Book, p: Pick<Picked, 'text' | 'a' | 'where' | 'folio'> & { mark?: Id; meaning?: Meaning; image?: string; iw?: number; ih?: number }): Quote {
   const same = !p.image && all('quotes').find((q) => q.book === book.id && q.text === p.text.trim()); if (same) return same;
   const pos: Pos = isPage(p.a as Pos) ? { page: (p.a as { page: number }).page } : (({ ch, b, o }) => ({ ch, b, o }))(p.a as { ch: number; b: number; o: number });
-  const q = put('quotes', { book: book.id, text: p.text.trim(), title: book.title, author: book.author, year: book.year, where: isPage(pos) ? undefined : p.where, page: isPage(pos) ? pos.page : undefined, pos, tags: [], lists: [], color: '', meaning: p.meaning, mark: p.mark, image: p.image, iw: p.iw, ih: p.ih, url: book.source.url }); note('quote', book.id); return q;
+  const q = put('quotes', { book: book.id, text: p.text.trim(), title: book.title, author: book.author, year: book.year, where: isPage(pos) ? (p.folio && !/^\d+$/.test(p.folio) ? p.folio : undefined) : p.where, page: !isPage(pos) || (p.folio && !/^\d+$/.test(p.folio)) ? undefined : p.folio ? +p.folio : pos.page, pos, tags: [], lists: [], color: '', meaning: p.meaning, mark: p.mark, image: p.image, iw: p.iw, ih: p.ih, url: book.source.url }); note('quote', book.id); return q;
 }
 export const bookmarkAt = (marks: Mark[], here: Pos, last?: Pos) => marks.find((m) => { if (m.kind !== 'bookmark') return false; if (isPage(here)) return 'page' in m.a && m.a.page === here.page; if ('page' in m.a || m.a.ch !== here.ch) return false; const k = m.a.b * 1e6 + m.a.o, z = last && !isPage(last) && last.ch === here.ch ? last.b * 1e6 + last.o : Infinity; return k >= here.b * 1e6 + here.o && k < z; });
 /** Remembers the place, and how far the book has been read. */

@@ -5,7 +5,8 @@ import { isPreview } from './platform';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let lib: Promise<typeof import('pdfjs-dist')> | undefined;
 export function pdfjs() {
-  lib ??= import('pdfjs-dist').then(async (m) => {
+  /* The sturdier build of the library, so a phone that is a few years old can still open a PDF. */
+  lib ??= import('pdfjs-dist/legacy/build/pdf.mjs').then(async (m) => {
     m.GlobalWorkerOptions.workerSrc = new URL(isPreview ? 'pdfjs/pdf.worker.min.mjs' : '/pdfjs/pdf.worker.min.mjs', document.baseURI).href;
     return m;
   });
@@ -13,7 +14,7 @@ export function pdfjs() {
 }
 export async function openPdf(data: ArrayBuffer): Promise<PDFDocumentProxy> {
   const m = await pdfjs(), root = isPreview ? 'pdfjs/' : '/pdfjs/', abs = new URL(root, document.baseURI).href;
-  try { return await m.getDocument({ data: new Uint8Array(data), cMapUrl: abs + 'cmaps/', cMapPacked: true, standardFontDataUrl: abs + 'standard_fonts/', isEvalSupported: false } as any).promise; }
+  try { return await m.getDocument({ data: new Uint8Array(data), cMapUrl: abs + 'cmaps/', cMapPacked: true, standardFontDataUrl: abs + 'standard_fonts/', wasmUrl: abs + 'wasm/', iccUrl: abs + 'iccs/', isEvalSupported: false } as any).promise; }
   catch (e: any) { if (e?.name === 'PasswordException') throw new Error('This PDF is locked with a password. Save an unlocked copy, then add that.'); throw new Error('This PDF could not be opened. The file may be damaged.'); }
 }
 export async function readPdf(data: ArrayBuffer) {

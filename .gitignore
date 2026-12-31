@@ -11,3 +11,5 @@ next-env.d.ts
 .DS_Store
 .vercel
 coverage/
+# copied from node_modules by scripts/pdfjs.mjs
+public/pdfjs/

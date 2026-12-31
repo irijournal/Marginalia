@@ -4,14 +4,15 @@
   "private": true,
   "description": "A personal, illustrated reading world: a town where every building is a book.",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "pdfjs": "node scripts/pdfjs.mjs",
+    "dev": "npm run pdfjs && next dev",
+    "build": "npm run pdfjs && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "library": "node scripts/build-library.mjs",
-    "preview:build": "vite build --config preview/vite.config.ts",
-    "preview:dev": "vite --config preview/vite.config.ts",
-    "site:build": "SITE=1 vite build --config preview/vite.config.ts",
+    "preview:build": "npm run pdfjs && vite build --config preview/vite.config.ts",
+    "preview:dev": "npm run pdfjs && vite --config preview/vite.config.ts",
+    "site:build": "npm run pdfjs && SITE=1 vite build --config preview/vite.config.ts",
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {

@@ -60,7 +60,7 @@ function paint(g: CanvasRenderingContext2D, s: Scene, sheet = new Sheet(s.el, s.
   words(s, sheet, (x, at, by, b, o) => { const r = put(at), m = face(g, by); g.fillText(x, r.x, r.y + (m.a * r.h) / (m.a + m.d)); out.push({ x, r, b, o }); }, (i, at) => { const r = put(at); try { g.drawImage(i, r.x, r.y, r.w, r.h); } catch { /* not loaded */ } }, (at) => { const r = put(at), y = r.y + r.h / 2, x = r.x + geo.colW / 2; g.strokeStyle = look.soft; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x - 34, y); g.quadraticCurveTo(x - 17, y - 7, x, y); g.quadraticCurveTo(x + 17, y + 7, x + 34, y); g.stroke(); });
   ink(false); paintNotes(g, notes, items, geo, look); return out;
 }
-const board = (w: number, h: number, k: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const g = c.getContext('2d')!; g.scale(k, k); return [c, g]; };
+export const board = (w: number, h: number, k: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const g = c.getContext('2d')!; g.scale(k, k); return [c, g]; };
 export const pngOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('This picture is too large for the browser. Try a smaller piece.'))), 'image/png'));
 
 /** Cuts whatever was drawn around out of a painted sheet, with transparent edges. */
@@ -82,8 +82,8 @@ async function behind(s: Scene, ch: number): Promise<{ el: HTMLElement; done: ()
   const host = s.el.closest('.reader')!.cloneNode(false) as HTMLElement, el = s.el.cloneNode(false) as HTMLElement; host.removeAttribute('role'); host.setAttribute('aria-hidden', 'true'); host.style.cssText += ';position:fixed;inset:auto;left:-20000px;top:0;visibility:hidden;pointer-events:none'; el.style.transform = 'none'; host.append(el); document.body.append(host);
   const c = s.flow.chapters[ch], root = createRoot(el); flushSync(() => root.render(<FlowText chapter={c} title={!c.title.endsWith(', continued')} onImage={() => {}} />)); await Promise.all(Array.from(el.querySelectorAll('img')).map((i) => i.decode().catch(() => {}))); return { el, done: () => { root.unmount(); host.remove(); } };
 }
-const tidy = (t: string) => t.replace(/[^\p{L}\p{N} ,'’-]/gu, '').trim().slice(0, 90);
-export async function exportFlow(how: 'png' | 'pdf', s: Scene, tell: (t: string) => void) {
+export const tidy = (t: string) => t.replace(/[^\p{L}\p{N} ,'’-]/gu, '').trim().slice(0, 90);
+export async function exportFlow(how: 'png' | 'pdf' | 'all', s: Scene, tell: (t: string) => void) {
   const title = s.flow.chapters[s.ch].title; if (how === 'png') { const [c, g] = board(s.geo.paperW, s.geo.paperH, 2.4); paint(g, s); const ok = await saveFile(tidy(`${s.book.title}, ${title}`) + '.png', await pngOf(c), 'image/png'); if (!ok) throw new Error('This browser would not save the file.'); return; }
   const { PDFDocument } = await import('pdf-lib'), doc = await PDFDocument.create(); doc.setTitle(`${s.book.title}, annotated`); doc.setAuthor(s.book.author || 'Unknown'); const chs = [...new Set(s.marks.flatMap((m) => (m.kind !== 'bookmark' && 'ch' in m.a ? [m.a.ch] : [])))].sort((a, b) => a - b); let n = 0;
   for (const ch of chs) {
