@@ -3,6 +3,7 @@ import type { CoverLayout } from '../art/cover';
 import type { FaceKey } from '../art/lettering';
 import type { MotifName } from '../art/motifs';
 import type { Wall } from '../art/palette';
+import type { ArgumentMap } from './figvoice';
 
 export type Id = string;
 /** Everything saved has an id, when it was made and when it last changed. */
@@ -91,7 +92,8 @@ export type Parked = Rec & { text: string; book?: Id; where?: string; done?: boo
 export type Earned = Rec & { kind: 'card' | 'stamp' | 'unlock' | 'acorn'; key: string; n?: number };
 export type Recommendation = Rec & { title: string; author: string; why?: string; from: string; status: 'new' | 'kept' | 'passed'; url?: string; quote?: string; demo?: boolean };
 export type Appointment = Rec & { title: string; start: number; mins: number; book?: Id; pos?: Pos; where: 'here' | 'google'; ref?: string; kind: 'session' | 'deadline'; done?: boolean };
-export type Chat = Rec & { book?: Id; turns: { who: 'me' | 'fig'; text: string; at: number; sources?: { n: number; label: string; book?: Id; pos?: Pos; text: string }[] }[] };
+export type Turn = { who: 'me' | 'fig'; text: string; at: number; /** the words it was about */ passage?: string; sources?: { n: number; label: string; book?: Id; poem?: Id; quote?: Id; pos?: Pos; text: string }[]; map?: ArgumentMap; board?: Id; cut?: boolean };
+export type Chat = Rec & { book?: Id; poem?: Id; turns: Turn[] };
 
 export type Collections = {
   books: Book; marks: Mark; quotes: Quote; pages: NotePage; boards: Board; poems: Poem; sessions: Session; events: EventRec;

@@ -47,19 +47,22 @@ export function clearDemoDays() { for (const c of ['sessions', 'events'] as cons
 
 /* ---------- opening a text ---------- */
 const flows = new Map<Id, Promise<Flow>>();
+/** Reads a text without keeping it, for looking through many books in a row. */
+export const readFlow = (b: Book): Promise<Flow> => flows.get(b.id) ?? fetchFlow(b);
+async function fetchFlow(b: Book): Promise<Flow> {
+  const key = b.text; if (!key) throw new Error('This entry has no readable text, only its details and a link.');
+  if (key.startsWith('shelf:')) {
+    const f = key.slice(6);
+    if (f.endsWith('.epub')) { const { readEpub } = await import('./epub'); const r = await fetch(shelfUrl(f)); if (!r.ok) throw new Error('This sample could not be fetched.'); return (await readEpub(await r.arrayBuffer())).flow; }
+    const r = await fetch(shelfUrl(f)); if (!r.ok) throw new Error('This sample could not be fetched. Check your connection and try again.'); return await r.json() as Flow;
+  }
+  const v = await loadBlob<Flow | string>(key); if (!v) throw new Error('The text of this book is not on this device. Add the file again to keep reading; your marks and place are safe.');
+  return typeof v === 'string' ? JSON.parse(v) as Flow : v;
+}
 export function loadFlow(b: Book): Promise<Flow> {
   let p = flows.get(b.id);
   if (!p) {
-    p = (async () => {
-      const key = b.text; if (!key) throw new Error('This entry has no readable text, only its details and a link.');
-      if (key.startsWith('shelf:')) {
-        const f = key.slice(6);
-        if (f.endsWith('.epub')) { const { readEpub } = await import('./epub'); const r = await fetch(shelfUrl(f)); if (!r.ok) throw new Error('This sample could not be fetched.'); return (await readEpub(await r.arrayBuffer())).flow; }
-        const r = await fetch(shelfUrl(f)); if (!r.ok) throw new Error('This sample could not be fetched. Check your connection and try again.'); return await r.json() as Flow;
-      }
-      const v = await loadBlob<Flow | string>(key); if (!v) throw new Error('The text of this book is not on this device. Add the file again to keep reading; your marks and place are safe.');
-      return typeof v === 'string' ? JSON.parse(v) as Flow : v;
-    })();
+    p = fetchFlow(b);
     flows.set(b.id, p); p.catch(() => flows.delete(b.id)); if (flows.size > 4) flows.delete(flows.keys().next().value!);
   }
   return p;
@@ -85,7 +88,7 @@ export function removeBook(id: Id) {
   const b = get('books', id); if (!b) return () => {};
   const marks = all('marks').filter((m) => m.book === id), pages = all('pages').filter((m) => m.book === id);
   drop('books', id); marks.forEach((m) => drop('marks', m.id)); pages.forEach((m) => drop('pages', m.id));
-  const t = setTimeout(() => { if (!get('books', id)) { if (b.text?.startsWith('flow/')) void dropBlob(b.text); if (b.file?.startsWith('file/')) void dropBlob(b.file); } }, 60000);
+  const t = setTimeout(() => { if (!get('books', id)) { if (b.text?.startsWith('flow/')) void dropBlob(b.text); if (b.file?.startsWith('file/')) void dropBlob(b.file); void dropBlob('pages/' + id); } }, 60000);
   return () => { clearTimeout(t); put('books', b); marks.forEach((m) => put('marks', m)); pages.forEach((m) => put('pages', m)); };
 }
 const base = (f: string) => f.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();

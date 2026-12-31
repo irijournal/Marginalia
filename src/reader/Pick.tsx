@@ -5,9 +5,10 @@ import { go } from '../lib/router';
 import { note } from '../lib/life';
 import { citeShort } from '../lib/cite';
 import { copyText, saveFile } from '../lib/platform';
-import type { Mark, Meaning, RangeStyle } from '../lib/types';
+import type { Mark, Meaning, Pos, RangeStyle } from '../lib/types';
 import { Icon, type IconName } from '../ui/icons';
 import { Button, Choice, Field, IconButton, Sheet, Slider, TagInput, TextArea, cx, say, useMedia } from '../ui/kit';
+import { openFig } from '../ui/figstate';
 import { Swatches, setInk } from '../ink/Tray';
 import { addNote, addRange, keepQuote, markColor, type Desk, type Picked } from './desk';
 
@@ -41,7 +42,7 @@ export function Pick({ d, p, stage, listen }: { d: Desk; p: Picked; stage: RefOb
       <button type="button" aria-expanded={more} onClick={() => setMore(!more)}><Icon name={more ? 'down' : 'dots'} size={21} />More</button>
     </div>
     {more && <div className="pick-more"><Choice icons small label="Kind of mark" value={mark?.style ?? prefs.ink.mark} options={STYLES} onChange={(v) => ink(v, mark ? mark.meaning : (prefs.ink.meaning as Meaning), mark?.color)} />
-      <div className="pick-links"><button type="button" onClick={() => void copy(true)}>Copy with its source</button>{listen && <button type="button" onClick={() => { done(); listen(); }}>Read aloud from here</button>}<button type="button" onClick={() => { plant(d, p); done(); }}>Plant in an idea board</button></div></div>}
+      <div className="pick-links"><button type="button" onClick={() => void copy(true)}>Copy with its source</button>{listen && <button type="button" onClick={() => { done(); listen(); }}>Read aloud from here</button>}<button type="button" onClick={() => { plant(d, p); done(); }}>Plant in an idea board</button>{prefs.fig.on && <button type="button" onClick={() => { openFig({ book: d.book.id, passage: p.text, where: p.where, pos: p.a as Pos }); done(); }}>Ask Fig about this</button>}</div></div>}
   </div>;
 }
 function plant(d: Desk, p: Picked) {

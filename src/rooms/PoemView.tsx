@@ -11,6 +11,7 @@ import { drawRange, isUnder, lines as join, type R } from '../ink/marks';
 import { wholeWords } from '../reader/layout';
 import { canSpeak, useVoice, type At, type Line, type Reel } from '../reader/voice';
 import { guessMotif } from '../lib/design';
+import { openFig } from '../ui/figstate';
 import { Icon } from '../ui/icons';
 import { Button, Choice, Empty, Field, IconButton, Input, Menu, Motif, Page, Sheet, Slider, TagInput, TextArea, Toggle, cx, say, useKeys, useMedia, useTheme, when } from '../ui/kit';
 import { poemFlow } from './AddBooks';
@@ -78,7 +79,7 @@ export function PoemView({ id }: { id: string }) {
     <header className="poem-bar" data-off={!bars || undefined} inert={!bars}>
       <IconButton icon="back" label="Back to the poetry room" onClick={leave} /><span className="bar-title"><b>{p.title}</b><span>{p.poet}</span></span>
       <IconButton icon="heart" label={p.fav ? 'Take out of favourites' : 'Add to favourites'} on={!!p.fav} onClick={() => patch('poems', id, { fav: !p.fav })} />
-      <Menu label="More" items={[{ t: 'Learn it by heart', icon: 'star', go: () => setMode('learn') }, { t: versions.length > 1 ? 'Compare translations' : 'Add another version', icon: 'two', go: () => setMode('compare') }, { t: 'Write on it by hand', icon: 'pencil', go: () => void desk() }, { t: p.recording ? 'The recording' : 'Add a recording', icon: 'speaker', go: () => setPanel('sound') }, null, { t: 'Collections and details', icon: 'edit', go: () => setPanel('edit') }, { t: 'Copy the poem', icon: 'copy', go: () => void copy(true) }]} />
+      <Menu label="More" items={[{ t: 'Learn it by heart', icon: 'star', go: () => setMode('learn') }, { t: versions.length > 1 ? 'Compare translations' : 'Add another version', icon: 'two', go: () => setMode('compare') }, { t: 'Write on it by hand', icon: 'pencil', go: () => void desk() }, getPrefs().fig.on ? { t: 'Ask Fig about it', icon: 'club', go: () => openFig({ poem: p.id }) } : null, { t: p.recording ? 'The recording' : 'Add a recording', icon: 'speaker', go: () => setPanel('sound') }, null, { t: 'Collections and details', icon: 'edit', go: () => setPanel('edit') }, { t: 'Copy the poem', icon: 'copy', go: () => void copy(true) }]} />
     </header>
     <div ref={room} className="poem-scroll" onScroll={onScroll} onClick={tap}>
       {mode === 'read' && <article className={cx('poem', look.align === 'centre' && 'is-centred', on && 'has-focus', look.numbers && 'has-numbers')}>
