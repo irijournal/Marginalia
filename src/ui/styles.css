@@ -15,7 +15,7 @@
   :root { --ground: #95BAEB; --paper: #FFF7E6; --ink: #17224D; --soft: #4a5278; --faint: #a7a8b8; --rule: #dcd8d4; --accent: #930400; --accent-ink: #FFF7E6; --second: #F49CAA; --second-ink: #b4566a; --lamp: #FFB24A; --wash: #eaeae7; --lift: #fffcf5; --line: #17224D; --deep: #7f9ed0; --blush: #fbdcd6; --glow: #ffe2b5; --good: #2f5a37; --warn: #a02c17; --on-ground: #17224D; --ground-soft: #26346a; --display: "Amarante"; --body: "Alegreya"; --hand: "Mynerve"; --size: 1; --gap: 1; color-scheme: light; }
   :root.dark { color-scheme: dark; }
   html { font-size: calc(17px * var(--size)); -webkit-text-size-adjust: 100%; scroll-behavior: auto; overflow-x: clip; overscroll-behavior-x: none; } html:has(.reader) { overscroll-behavior: none; }
-  body { background: var(--ground); color: var(--ink); font-family: var(--body), "Tiro Devanagari Hindi", Georgia, serif; line-height: 1.5; overflow-x: hidden; min-height: 100dvh; font-variant-numeric: oldstyle-nums; text-rendering: optimizeLegibility; }
+  body { background: var(--ground); color: var(--ink); font-family: var(--body), "Tiro Devanagari Hindi", Georgia, serif; line-height: 1.5; overflow-x: hidden; overflow-x: clip; min-height: 100dvh; font-variant-numeric: oldstyle-nums; text-rendering: optimizeLegibility; }
   h1, h2, h3 { font-family: var(--display), "Yatra One", serif; font-weight: 400; line-height: 1.08; letter-spacing: 0; text-wrap: balance; }
   h1 { font-size: clamp(2.1rem, 1.4rem + 2.4vw, 3.15rem); } h2 { font-size: 1.62rem; } h3 { font-size: 1.22rem; line-height: 1.2; }
   p { text-wrap: pretty; }
@@ -48,9 +48,9 @@
   .btn-small { min-height: 36px; padding-block: .1rem; padding-inline: .7rem; font-size: .96rem; } .btn-text.btn-small, .btn-hand.btn-small { padding-inline: .15rem; }
   .ibtn { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%; transition: background-color .14s, color .14s; -webkit-tap-highlight-color: transparent; }
   .ibtn:hover { background: color-mix(in oklab, currentColor 11%, transparent); } .ibtn.on { background: var(--glow); color: var(--ink); }
-  [data-tip]::after { content: attr(data-tip); position: absolute; z-index: 70; top: calc(100% + 5px); left: 50%; translate: -50% 0; white-space: nowrap; pointer-events: none; opacity: 0; background: var(--ink); color: var(--paper); font: 400 .86rem/1.2 var(--body), serif; padding: .3rem .55rem; border-radius: 4px 6px 5px 7px; transition: opacity .12s .35s; }
+  [data-tip]::after { content: attr(data-tip); position: absolute; z-index: 70; top: calc(100% + 5px); left: 50%; translate: -50% 0; white-space: nowrap; pointer-events: none; display: none; background: var(--ink); color: var(--paper); font: 400 .86rem/1.2 var(--body), serif; padding: .3rem .55rem; border-radius: 4px 6px 5px 7px; animation: tip .12s .35s both; } @keyframes tip { from { opacity: 0; } to { opacity: 1; } }
   [data-tip][data-side="top"]::after { top: auto; bottom: calc(100% + 5px); } [data-tip][data-side="left"]::after { top: 50%; left: auto; right: calc(100% + 6px); translate: 0 -50%; } [data-tip][data-side="right"]::after { top: 50%; left: calc(100% + 6px); translate: 0 -50%; }
-  @media (hover: hover) { [data-tip]:hover::after { opacity: 1; } } [data-tip]:focus-visible::after { opacity: 1; }
+  @media (hover: hover) { [data-tip]:hover::after { display: block; } } [data-tip]:focus-visible::after { display: block; }
 
   /* ---- fields ---- */
   .field-wrap { display: grid; gap: .2rem; } .field-label { font-weight: 700; font-size: .98rem; } .field-hint { color: var(--soft); font-size: .92rem; line-height: 1.35; }
@@ -69,7 +69,7 @@
   .demo { display: inline-block; font-family: var(--hand), cursive; font-size: .88rem; line-height: 1.2; padding: .05rem .5rem; background: var(--blush); color: var(--ink); transform: rotate(-1.2deg); }
 
   /* ---- sheets, menus, notices ---- */
-  .veil { position: fixed; inset: 0; z-index: 80; display: grid; background: color-mix(in oklab, var(--line) 46%, transparent); animation: veil .16s; } .dark .veil { background: rgb(4 7 22 / .66); } @keyframes veil { from { opacity: 0; } }
+  .veil { position: fixed; inset: 0; z-index: 80; display: grid; grid-template-rows: minmax(0, 1fr); background: color-mix(in oklab, var(--line) 46%, transparent); animation: veil .16s; } .dark .veil { background: rgb(4 7 22 / .66); } @keyframes veil { from { opacity: 0; } }
   .veil-centre { place-items: center; padding: 3vh 16px; } .veil-right { justify-items: end; } .veil-left { justify-items: start; } .veil-bottom { align-items: end; }
   .sheet { position: relative; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); outline: none; max-height: 94dvh; width: min(37rem, 100%); } .sheet-wide { width: min(62rem, 100%); }
   .sheet-centre { border: 7px solid transparent; border-image: var(--frame) 9 / 7px / 1px stretch; animation: rise .2s cubic-bezier(.2,.8,.3,1); } @keyframes rise { from { opacity: 0; transform: translateY(14px) rotate(.3deg); } }

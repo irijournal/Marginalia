@@ -24,9 +24,9 @@ export function Field({ label, hint, children, inline }: { label: string; hint?:
   return <label className={cx('field-wrap', inline && 'field-inline')}><span className="field-label">{label}</span>{children}{hint && <span className="field-hint">{hint}</span>}</label>;
 }
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx('field', className)} />;
-export function TextArea({ className, grow = true, value, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { grow?: boolean }) {
-  const r = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => { const e = r.current; if (!e || !grow) return; e.style.height = 'auto'; e.style.height = e.scrollHeight + 4 + 'px'; }, [value, grow]);
+export function TextArea({ className, grow = true, value, box, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { grow?: boolean; box?: React.RefObject<HTMLTextAreaElement | null> }) {
+  const own = useRef<HTMLTextAreaElement>(null), r = box ?? own;
+  useLayoutEffect(() => { const e = r.current; if (!e || !grow) return; e.style.height = 'auto'; e.style.height = e.scrollHeight + 4 + 'px'; }, [value, grow, r]);
   return <textarea ref={r} value={value} {...p} className={cx('field', className)} />;
 }
 export function Select<T extends string>({ value, onChange, options, label, className }: { value: T; onChange: (v: T) => void; options: { v: T; t: string }[] | readonly T[]; label?: string; className?: string }) {

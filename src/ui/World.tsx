@@ -1,7 +1,7 @@
 'use client';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import { buildTheme, findTheme, type Theme } from '../lib/themes';
-import { all, flushNow, isDurable, openStore, patch, put, setPrefs, useAll, usePrefs, useSaved } from '../lib/store';
+import { all, flushNow, isDurable, openStore, patch, put, setPrefs, useAll, usePrefs, useSaved, get } from '../lib/store';
 import { go, href, useRoute, wireRouter, type Room } from '../lib/router';
 import { lookAround } from '../lib/platform';
 import { seedPoems, seedSamples } from '../lib/books';
@@ -70,7 +70,7 @@ export default function World() {
     return () => { off = true; };
   }, []);
   useEffect(() => { document.title = route.room === 'town' ? 'Marginalia' : `${TITLES[route.room]}, Marginalia`; }, [route]);
-  const reading = (route.room === 'read' && !!route.id) || (route.room === 'poetry' && !!route.id && route.id !== 'poet');
+  const reading = (route.room === 'read' && !!route.id) || (route.room === 'poetry' && !!route.id && route.id !== 'poet') || (route.room === 'ideas' && !!route.id && route.id !== 'new' && (route.sub === 'wall' || get('boards', route.id)?.type !== 'project'));
   useKeys({ '/': (e) => { e.preventDefault(); setFinder(true); }, 'mod+k': (e) => { e.preventDefault(); setFinder(true); }, t: (e) => { e.preventDefault(); setPark(true); }, f: (e) => { if (prefs.fig.on && !reading) { e.preventDefault(); openFig(); } } }, ready);
   const Room = ROOMS[route.room], sky = route.room === 'town' && prefs.town.view === 'town';
   if (!ready) return <div className="grid min-h-dvh place-items-center" aria-busy><p className="hand text-xl">Lighting the lamps…</p></div>;
