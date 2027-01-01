@@ -150,13 +150,12 @@ export async function refreshGoogleAccessToken(refreshToken: string): Promise<st
 }
 
 export async function googleApi<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set('authorization', `Bearer ${accessToken}`);
+  if (init?.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
   const response = await fetch(`https://www.googleapis.com/calendar/v3/${path}`, {
     ...init,
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-      ...(init?.body ? { 'content-type': 'application/json' } : {}),
-      ...init?.headers,
-    },
+    headers,
     cache: 'no-store',
   });
   const body = await response.json().catch(() => null) as (T & { error?: { message?: string } }) | null;
