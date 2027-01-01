@@ -3,7 +3,6 @@ import { createClient, type SupabaseClient, type Session } from '@supabase/supab
 import { all, COLLS, getPrefs, onChange, onPrefs, receive, receivePrefs, type Change } from './store';
 import type { Prefs } from './prefs';
 import { setStatus } from './platform';
-import type { CollName, Collections } from './types';
 
 let client: SupabaseClient | undefined;
 let started = false;
