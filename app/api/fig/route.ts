@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const payload: any = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.45, maxOutputTokens: 1800 } };
   if (isMap) {
     payload.generationConfig.responseMimeType = 'application/json';
-    payload.generationConfig.responseSchema = MAP_SHAPE;
+    payload.generationConfig.responseJsonSchema = MAP_SHAPE;
   }
 
   let upstream: Response;
