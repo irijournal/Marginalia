@@ -52,7 +52,8 @@ export async function POST(req: NextRequest) {
     const raw = data?.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('') || '';
     try {
       const map = JSON.parse(raw);
-      return new Response(line({ t: 'map', m: map }).length ? new Uint8Array([...line({ t: 'map', m: map }), ...line({ t: 'end', stop: 'done' })]) : new Uint8Array(), {
+      const body = new Uint8Array([...line({ t: 'map', m: map }), ...line({ t: 'end', stop: 'done' })]);
+      return new Response(body, {
         headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' },
       });
     } catch { return error('Fig could not make a reliable argument map. Try once more.', 502, 'invalid_json'); }
