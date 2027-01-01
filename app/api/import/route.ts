@@ -16,15 +16,15 @@ export async function POST(req: NextRequest) {
     const html = await readLimited(r, 2_000_000);
     const { document } = parseHTML(html);
     const article = new Readability(document as any).parse();
-    if (!article?.textContent?.trim()) return error('No readable article text was found on this page.', 422, 'no_article');
+    const text = article?.textContent?.trim();
+    if (!article || !text) return json({ url: url.toString(), title: document.title || url.hostname, site: url.hostname, kind: 'article', readable: false, why: 'This page does not expose enough readable text. You can still keep its link.' });
+    const blocks = text.split(/\n{2,}/).map((x) => x.trim()).filter((x) => x.length > 15).slice(0, 600).map((x) => ({ t: 'p', x }));
     return json({
       title: (article.title || document.title || url.hostname).slice(0, 300),
-      author: (article.byline || '').slice(0, 200),
-      site: (article.siteName || url.hostname).slice(0, 160),
-      excerpt: (article.excerpt || '').slice(0, 600),
-      text: article.textContent.trim().slice(0, 500_000),
-      url: url.toString(),
-      published: article.publishedTime || undefined,
+      author: (article.byline || '').slice(0, 200), site: (article.siteName || url.hostname).slice(0, 160),
+      about: (article.excerpt || '').slice(0, 600), kind: 'article', readable: blocks.length > 0,
+      blocks, url: url.toString(), year: article.publishedTime?.slice(0, 4) || undefined,
+      lang: document.documentElement?.getAttribute('lang') || undefined,
     });
   } catch (e) { return error(e instanceof Error ? e.message : 'Article import failed.', 502, 'import_failed'); }
 }
