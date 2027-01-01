@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { error, fetchWithTimeout, json, readLimited, safeHttpUrl } from '@/lib/server/http';
+import { error, fetchPublic, json, readLimited, safeHttpUrl } from '@/lib/server/http';
 import { parseHTML } from 'linkedom';
 import { Readability } from '@mozilla/readability';
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   const url = safeHttpUrl(body?.url);
   if (!url) return error('Enter a public http or https article URL.', 400, 'invalid_url');
   try {
-    const r = await fetchWithTimeout(url.toString(), { headers: { accept: 'text/html,application/xhtml+xml' } }, 12000);
+    const r = await fetchPublic(url.toString(), { headers: { accept: 'text/html,application/xhtml+xml' } }, 12000);\n    if (!r) return error('This address is not a reachable public website.', 400, 'unsafe_url');
     if (!r.ok) return error('The page could not be fetched.', 502, 'fetch_failed');
     const type = r.headers.get('content-type') || '';
     if (!type.includes('text/html') && !type.includes('application/xhtml')) return error('This URL is not an HTML article. Upload a PDF or EPUB instead.', 415, 'unsupported_type');
