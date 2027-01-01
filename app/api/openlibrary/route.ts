@@ -8,16 +8,17 @@ export async function GET(req: NextRequest) {
   try {
     const u = new URL('https://openlibrary.org/search.json');
     u.searchParams.set('q', q); u.searchParams.set('page', String(page)); u.searchParams.set('limit', '20');
-    const r = await fetchWithTimeout(u.toString(), { headers: { 'accept': 'application/json' } }, 10000);
+    u.searchParams.set('fields', 'key,title,author_name,first_publish_year,first_publisher,subject,cover_i,id_gutenberg,ebook_access');
+    const r = await fetchWithTimeout(u.toString(), { headers: { accept: 'application/json' } }, 10000);
     if (!r.ok) return error('Open Library search is temporarily unavailable.', 502, 'provider_error');
     const d = await r.json();
-    const results = (d.docs || []).map((b: any) => ({
+    const items = (d.docs || []).map((b: any) => ({
       key: b.key, title: b.title || 'Untitled', author: (b.author_name || []).join(', '),
-      authors: b.author_name || [], year: b.first_publish_year ? String(b.first_publish_year) : undefined,
-      isbn: b.isbn?.[0], editionCount: b.edition_count || 0, subjects: (b.subject || []).slice(0, 12),
-      cover: b.cover_i ? 'https://covers.openlibrary.org/b/id/' + b.cover_i + '-L.jpg' : null,
-      url: b.key ? 'https://openlibrary.org' + b.key : null,
+      year: b.first_publish_year ? String(b.first_publish_year) : undefined,
+      publisher: b.first_publisher, subjects: (b.subject || []).slice(0, 12),
+      cover: b.cover_i || undefined, gutenberg: b.id_gutenberg?.[0] ? String(b.id_gutenberg[0]) : undefined,
+      access: b.ebook_access === 'public' ? 'public' : b.ebook_access === 'borrowable' ? 'borrow' : 'none',
     }));
-    return json({ count: d.numFound || 0, page, results });
+    return json({ items, count: d.numFound || 0, page });
   } catch { return error('Could not reach Open Library. Try again.', 502, 'provider_unavailable'); }
 }
