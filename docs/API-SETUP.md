@@ -8,9 +8,9 @@ The non-calendar backend is on branch `feat/non-calendar-backend`. Google Calend
 - Open Library: `GET /api/openlibrary?q=...`; covers via `GET /api/openlibrary/cover?id=...&size=S|M|L`.
 - Article extraction: `POST /api/import` with `{"url":"https://..." }`.
 - RSS/Atom: `GET /api/feed?url=...`.
-- Random public-domain poem feed: `GET /api/poems/random`.
+- Random poem feed: `GET /api/poems/random`.
 
-These providers are proxied through the Next.js server so browser CORS restrictions do not block them. Provider availability and copyright vary; Gutenberg's rights statement is not a substitute for checking the law where the reader lives.
+These providers are proxied through the Next.js server. Article and feed URL fetching checks DNS and redirect destinations to block private-network targets. Provider availability and copyright vary; Gutenberg's U.S. rights statement is not a substitute for checking the law where the reader lives.
 
 ## Gemini (Fig)
 
@@ -20,7 +20,7 @@ Create a Gemini API key in Google AI Studio and add it as a server-only Vercel e
 GEMINI_API_KEY=your_key
 ```
 
-Never prefix it with `NEXT_PUBLIC_` and never commit the value. Fig uses `gemini-2.5-flash`. The route streams the answer and converts source markers into the citations the Marginalia UI understands.
+Never prefix it with `NEXT_PUBLIC_` and never commit the value. Fig uses `gemini-3.8-flash`. The route streams answers and converts source markers into the citations the Marginalia UI understands.
 
 ## Supabase (private cloud sync)
 
@@ -28,16 +28,16 @@ Project: `Marginalia`
 Project ref: `qyngnbakqocpjhbmqpfh`
 Project URL: `https://qyngnbakqocpjhbmqpfh.supabase.co`
 
-These variables have been added to the `marginalia` Vercel project's Preview environment for the `feat/non-calendar-backend` branch only. Production is deliberately unchanged. The same two values must be added to any other Vercel project that serves Marginalia. For production, add them only after the Preview has passed verification.
+These variables still need to be added to Vercel Preview after the Vercel connection is enabled:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://qyngnbakqocpjhbmqpfh.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_... 
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
-Use the project's **publishable** key, not a secret/service-role key. The database migration is tracked at `supabase/migrations/20270101000100_marginalia_records.sql`; it creates `public.marginalia_records` with RLS policies scoped to `auth.uid()`. Email magic-link sign-in is exposed under Settings → Account and connections. In Supabase Auth, set the Site URL to the deployed Marginalia origin and add that origin to the allowed redirect URLs.
+Use the project's **publishable** key, not a secret/service-role key. The database schema is tracked in `supabase/migrations/20270101000000_marginalia_private_cloud_records.sql`; it creates `public.marginalia_records` with RLS policies scoped to `auth.uid()`. The separate `20270101000001_restrict_rls_auto_enable_rpc.sql` migration restricts client RPC execution of the existing DDL event-trigger helper. Email magic-link sign-in is exposed under Settings → Account and connections. In Supabase Auth, set the Site URL to the deployed Marginalia origin and add that origin to the allowed redirect URLs.
 
-Cloud sync includes reading records, progress, notes, marks, poems, boards, and preferences. Original PDFs, EPUBs and imported book-text blobs remain in IndexedDB on the device; use Marginalia's backup/export to move those files between devices. A private Storage bucket and blob sync are a separate follow-up.
+Cloud sync includes reading records, progress, notes, marks, poems, boards and preferences. Original PDFs, EPUBs and imported book-text blobs remain in IndexedDB on the device; use Marginalia's backup/export to move those files between devices. Blob storage sync is a separate follow-up.
 
 ## Verify after setting variables
 
