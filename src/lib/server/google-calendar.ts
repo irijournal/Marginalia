@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
 
 export const GOOGLE_SESSION_COOKIE = 'marginalia_google_calendar';
 export const GOOGLE_STATE_COOKIE = 'marginalia_google_oauth_state';
@@ -74,7 +75,7 @@ export async function readGoogleSession(): Promise<GoogleSession | null> {
   }
 }
 
-export function setGoogleSessionCookie(response: Response & { cookies: { set: (...args: any[]) => void } }, session: GoogleSession) {
+export function setGoogleSessionCookie(response: NextResponse, session: GoogleSession) {
   const config = getGoogleConfig();
   if (!config) throw new Error('Google Calendar server configuration is incomplete.');
   response.cookies.set(GOOGLE_SESSION_COOKIE, encrypt(JSON.stringify(session), config.encryptionKey), {
