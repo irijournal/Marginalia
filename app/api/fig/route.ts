@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
 
   const isMap = input.way === 'map';
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:' + (isMap ? 'generateContent' : 'streamGenerateContent?alt=sse');
-  const payload: any = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.45, maxOutputTokens: 1800 } };
+  const payload: any = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2400, thinkingConfig: { thinkingLevel: 'LOW' } } };
   if (isMap) {
     payload.generationConfig.responseMimeType = 'application/json';
     payload.generationConfig.responseJsonSchema = MAP_SHAPE;
