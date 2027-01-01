@@ -34,18 +34,18 @@ export async function POST(req: NextRequest) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const reader = upstream.body?.getReader(); if (!reader) { controller.enqueue(line({ t: 'error', error: 'Gemini returned no answer stream.' })); controller.close(); return; }
-      const decoder = new TextDecoder(); let buffer = '';
+      const decoder = new TextDecoder(); let buffer = '', words = '';\n      const emit = (chunk: string, final = false) => {\n        words += chunk; const cut = final ? words.length : (/\\[[^\\]]{0,20}$/.exec(words)?.index ?? words.length);\n        if (cut <= 0) return; const ready = words.slice(0, cut); words = words.slice(cut); let at = 0;\n        for (const m of ready.matchAll(/\\[(\\d+(?:\\s*,\\s*\\d+)*)\\]/g)) { const index = m.index ?? 0; if (index > at) controller.enqueue(line({ t: 'text', v: ready.slice(at, index) })); for (const n of m[1].match(/\\d+/g) || []) controller.enqueue(line({ t: 'cite', n: Number(n), v: '' })); at = index + m[0].length; }\n        if (at < ready.length) controller.enqueue(line({ t: 'text', v: ready.slice(at) }));\n      };
       try {
         for (;;) {
           const { done, value } = await reader.read(); buffer += decoder.decode(value, { stream: !done });
           const events = buffer.split('\n\n'); buffer = events.pop() || '';
           for (const event of events) for (const row of event.split('\n')) {
             if (!row.startsWith('data:')) continue; const raw = row.slice(5).trim(); if (!raw || raw === '[DONE]') continue;
-            try { const d = JSON.parse(raw); const t = d?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join(''); if (t) controller.enqueue(line({ t: 'text', v: t })); } catch { /* ignore malformed provider frame */ }
+            try { const d = JSON.parse(raw); const t = d?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join(''); if (t) emit(t); } catch { /* ignore malformed provider frame */ }
           }
           if (done) break;
         }
-        controller.enqueue(line({ t: 'end', stop: 'done' })); controller.close();
+        emit('', true); controller.enqueue(line({ t: 'end', stop: 'done' })); controller.close();
       } catch { controller.enqueue(line({ t: 'error', error: 'The connection to Fig was interrupted.' })); controller.close(); }
     },
     cancel() { void upstream.body?.cancel(); },
