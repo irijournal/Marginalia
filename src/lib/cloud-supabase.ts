@@ -1,6 +1,7 @@
 'use client';
 import { createClient, type SupabaseClient, type Session } from '@supabase/supabase-js';
-import { all, COLLS, getPrefs, onChange, onPrefs, receive, receivePrefs, type Change } from './store';
+import { all, getPrefs, onChange, onPrefs, receive, receivePrefs, type Change } from './store';
+import { COLLS, type CollName, type Collections } from './types';
 import type { Prefs } from './prefs';
 import { setStatus } from './platform';
 
