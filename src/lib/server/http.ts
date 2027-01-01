@@ -11,8 +11,24 @@ export function error(message: string, status = 400, code?: string) {
 export async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 12000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
-  try { return await fetch(url, { ...init, redirect: init.redirect ?? 'follow', signal: controller.signal, headers: { 'user-agent': 'Marginalia/1.0 (reading app)', ...(init.headers || {}) } }); }
+  try { return await fetch(url, { ...init, signal: controller.signal, redirect: 'follow', headers: { 'user-agent': 'Marginalia/1.0 (reading app)', ...(init.headers || {}) } }); }
   finally { clearTimeout(timer); }
+}
+function privateIp(ip: string): boolean {
+  if (isIP(ip) === 4) {
+    const p = ip.split('.').map(Number), a=p[0], b=p[1], c=p[2];
+    return a===0 || a===10 || a===127 || a>=224 || (a===100&&b>=64&&b<=127) ||
+      (a===169&&b===254) || (a===172&&b>=16&&b<=31) ||
+      (a===192&&(b===0||b===168)) || (a===198&&(b===18||b===19||b===51&&c===100)) ||
+      (a===203&&b===0&&c===113);
+  }
+  if (isIP(ip) === 6) {
+    const x=ip.toLowerCase();
+    if (x==='::' || x==='::1' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe8') || x.startsWith('fe9') || x.startsWith('fea') || x.startsWith('feb') || x.startsWith('ff')) return true;
+    const mapped=/::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(x);
+    return mapped ? privateIp(mapped[1]) : false;
+  }
+  return true;
 }
 export function safeHttpUrl(raw: unknown): URL | null {
   if (typeof raw !== 'string' || raw.length > 2048) return null;
@@ -20,45 +36,31 @@ export function safeHttpUrl(raw: unknown): URL | null {
     const u = new URL(raw);
     if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return null;
     const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-    if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || h === 'metadata.google.internal' || h === '::1' || /^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h === '0.0.0.0') return null;
+    if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || privateIp(h)) return null;
     return u;
   } catch { return null; }
 }
-function privateAddress(ip: string) {
-  if (isIP(ip) === 4) {
-    const a = ip.split('.').map(Number), [x,y] = a;
-    return x === 0 || x === 10 || x === 127 || (x === 100 && y >= 64 && y <= 127) ||
-      (x === 169 && y === 254) || (x === 172 && y >= 16 && y <= 31) ||
-      (x === 192 && y === 168) || (x === 192 && y === 0) ||
-      (x === 198 && (y === 18 || y === 19 || y === 51)) ||
-      (x === 203 && y === 0 && a[2] === 113) || x >= 224;
-  }
-  if (isIP(ip) === 6) {
-    const h = ip.toLowerCase();
-    return h === '::' || h === '::1' || h.startsWith('fc') || h.startsWith('fd') ||
-      h.startsWith('fe8') || h.startsWith('fe9') || h.startsWith('fea') ||
-      h.startsWith('feb') || h.startsWith('ff') || h.startsWith('::ffff:');
-  }
-  return true;
-}
-async function publicHost(u: URL) {
-  const host = u.hostname.replace(/^\[|\]$/g, '');
-  if (isIP(host)) return !privateAddress(host);
-  try { const addresses = await lookup(host, { all: true, verbatim: true }); return addresses.length > 0 && addresses.every((a) => !privateAddress(a.address)); }
-  catch { return false; }
-}
-/** Fetch an arbitrary user-supplied URL only after DNS checks; redirects are revalidated too. */
-export async function fetchPublic(raw: string, init: RequestInit = {}, ms = 12000): Promise<Response | null> {
-  let u = safeHttpUrl(raw); if (!u) return null;
-  for (let hop = 0; hop <= 3; hop++) {
-    if (!(await publicHost(u))) return null;
-    const r = await fetchWithTimeout(u.toString(), { ...init, redirect: 'manual' }, ms);
-    if (![301,302,303,307,308].includes(r.status)) return r;
-    const location = r.headers.get('location'); await r.body?.cancel();
-    if (!location || hop === 3) return null;
-    const next = safeHttpUrl(new URL(location, u).toString()); if (!next) return null; u = next;
-  }
-  return null;
+/** Fetch a user-supplied URL without following a redirect until its destination is checked too. */
+export async function fetchPublicUrl(raw: string, init: RequestInit = {}, ms = 12000): Promise<Response> {
+  let current = safeHttpUrl(raw);
+  if (!current) throw new Error('Only public http and https addresses can be fetched.');
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), ms);
+  try {
+    for (let hop=0; hop<=5; hop++) {
+      const host=current.hostname.replace(/^\[|\]$/g,'');
+      const addresses = isIP(host) ? [{ address:host }] : await lookup(host,{all:true,verbatim:true});
+      if (!addresses.length || addresses.some(x=>privateIp(x.address))) throw new Error('This address resolves to a private or restricted network and cannot be fetched.');
+      const response = await fetch(current.toString(), { ...init, signal:controller.signal, redirect:'manual', headers:{'user-agent':'Marginalia/1.0 (reading app)',...(init.headers||{})} });
+      if (![301,302,303,307,308].includes(response.status)) return response;
+      const location=response.headers.get('location');
+      if (!location || hop===5) { await response.body?.cancel(); throw new Error('The source redirected too many times.'); }
+      const next=safeHttpUrl(new URL(location,current).toString());
+      await response.body?.cancel();
+      if (!next) throw new Error('The source redirected to an unsafe address.');
+      current=next;
+    }
+    throw new Error('The source redirected too many times.');
+  } finally { clearTimeout(timer); }
 }
 export async function readLimited(res: Response, max = 2_000_000): Promise<string> {
   const len = Number(res.headers.get('content-length') || 0);
