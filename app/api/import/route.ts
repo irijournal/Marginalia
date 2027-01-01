@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { error, fetchPublic, json, readLimited, safeHttpUrl } from '@/lib/server/http';
+import { error, fetchPublicUrl, json, readLimited, safeHttpUrl } from '@/lib/server/http';
 import { parseHTML } from 'linkedom';
 import { Readability } from '@mozilla/readability';
 export const dynamic = 'force-dynamic';
