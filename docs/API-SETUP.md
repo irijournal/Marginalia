@@ -28,7 +28,7 @@ Project: `Marginalia`
 Project ref: `qyngnbakqocpjhbmqpfh`
 Project URL: `https://qyngnbakqocpjhbmqpfh.supabase.co`
 
-These variables still need to be added to Vercel Preview after the Vercel connection is enabled:
+These two variables are already configured in the `marginalia` Vercel project's Preview environment for this branch only; Production is unchanged. Add the same values to any other Vercel project only if it is the one you intend to use:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://qyngnbakqocpjhbmqpfh.supabase.co
