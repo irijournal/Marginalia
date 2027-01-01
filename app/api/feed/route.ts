@@ -11,8 +11,9 @@ export async function GET(req: NextRequest) {
     const items = [...xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)].slice(0, 40).map(([raw]) => {
       const pick = (tag: string) => { const m = new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + tag + '>', 'i').exec(raw); return m?.[1]?.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(); };
       const linkTag = /<link\b[^>]*href=["']([^"']+)["'][^>]*\/?\s*>/i.exec(raw)?.[1];
-      return { title: pick('title') || 'Untitled', link: linkTag || pick('link') || '', date: pick('published') || pick('pubDate') || pick('updated') || '', summary: (pick('summary') || pick('description') || '').slice(0, 1200) };
-    }).filter((x) => x.link);
-    return json({ title: /<title[^>]*>([\s\S]*?)<\/title>/i.exec(xml)?.[1]?.replace(/<[^>]+>/g, '').trim() || url.hostname, url: url.toString(), items });
+      return { title: pick('title') || 'Untitled', url: linkTag || pick('link') || '', date: pick('published') || pick('pubDate') || pick('updated') || '', about: (pick('summary') || pick('description') || '').slice(0, 1200), author: pick('author') || pick('creator') || undefined };
+    }).filter((x) => /^https?:/.test(x.url));
+    const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(xml)?.[1]?.replace(/<[^>]+>/g, '').trim() || url.hostname;
+    return json({ title, url: url.toString(), items });
   } catch { return error('Could not read this feed. Check that it is a public RSS or Atom URL.', 502, 'feed_failed'); }
 }
