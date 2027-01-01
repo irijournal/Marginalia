@@ -5,7 +5,7 @@ export async function GET(req: NextRequest) {
   const url = safeHttpUrl(req.nextUrl.searchParams.get('url'));
   if (!url) return error('Enter a public RSS or Atom feed URL.', 400, 'invalid_url');
   try {
-    const r = await fetchPublic(url.toString(), { headers: { accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' } }, 12000);\n    if (!r) return error('This address is not a reachable public feed.', 400, 'unsafe_url');
+    const r = await fetchPublicUrl(url.toString(), { headers: { accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' } }, 12000);
     if (!r.ok) return error('The feed could not be fetched.', 502, 'fetch_failed');
     const xml = await readLimited(r, 1_500_000);
     const items = [...xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)].slice(0, 40).map(([raw]) => {
