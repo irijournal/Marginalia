@@ -1,7 +1,20 @@
 'use client';
+import { useState } from 'react';
 import { useStatus } from '../lib/platform';
+import { signInWithEmail, signOut } from '../lib/cloud-supabase';
+import { Button, Input } from './kit';
 /** Signing in, and what is being kept where. */
 export function Account() {
-  const s = useStatus();
-  return <><h2>Where your things are kept</h2><p>{s.cloud === 'ready' ? `Everything is copied to your private space${s.account ? ` as ${s.account}` : ''}, and stays on this device too.` : 'Everything is kept on this device. To carry it to another one, save a backup under “Your data” and open it there.'}</p>{s.cloud !== 'ready' && s.cloud !== 'checking' && <p className="text-soft">Keeping phone and tablet in step by themselves needs an account, which the full app offers once Supabase is set up.</p>}</>;
+  const s = useStatus(), [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [sent, setSent] = useState(false), [error, setError] = useState('');
+  const connect = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError(''); try { await signInWithEmail(email.trim()); setSent(true); } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
+  };
+  const leave = async () => { setBusy(true); setError(''); try { await signOut(); setSent(false); } catch (x) { setError((x as Error).message); } finally { setBusy(false); } };
+  return <><h2>Where your things are kept</h2>
+    {s.cloud === 'ready' ? <><p>Everything is copied to your private Marginalia space as {s.account || 'your account'}, and stays on this device too.</p><Button look="line" disabled={busy} onClick={() => void leave()}>{busy ? 'Signing out…' : 'Sign out'}</Button></>
+      : <><p>Your books stay on this device until you sign in. A private cloud copy lets you carry your shelf, notes and reading place between devices.</p>
+        {s.cloud === 'off' ? <p className="text-soft">{s.note || 'Cloud sync is not configured yet.'}</p> : <form className="mt-3 grid max-w-sm gap-2" onSubmit={connect}><label htmlFor="marginalia-email">Email address</label><Input id="marginalia-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /><Button look="solid" type="submit" disabled={busy || !email.trim()}>{busy ? 'Sending…' : 'Email me a sign-in link'}</Button>{sent && <p className="text-soft" role="status">Check your inbox for the sign-in link. Open it on this device to finish connecting.</p>}</form>}
+        {error && <p className="mt-2 text-warn" role="alert">{error}</p>}
+      </>}
+    </>;
 }
