@@ -109,8 +109,8 @@ function Help() {
 const REACH: Record<Reach, string> = { checking: 'Looking…', ready: 'Connected', connect: 'Ready to connect', setup: 'Needs setting up', off: 'Not available here' };
 function AccountPart() {
   const s = useStatus(), rows: { t: string; r: Reach; d: string }[] = [
-    { t: 'Fig', r: s.fig, d: s.fig === 'ready' ? 'Fig can answer questions about what you read.' : 'Fig needs the full app with an Anthropic API key kept on its server.' },
-    { t: 'Google Calendar', r: s.calendar, d: s.calendar === 'ready' ? 'The Almanac can see when you are free.' : s.calendar === 'connect' ? 'Connect it from the Almanac. Nothing is ever added without your yes.' : 'The Almanac plans sessions on this device. Google Calendar needs the full app with Google sign-in set up.' },
+    { t: 'Fig', r: s.fig, d: s.fig === 'ready' ? 'Fig can answer questions about what you read.' : 'Fig uses Gemini through a key kept on the server.' },
+    { t: 'Google Calendar', r: s.calendar, d: s.calendar === 'ready' ? 'The Almanac can see when you are free.' : s.calendar === 'connect' ? 'Connect it from the Almanac. Nothing is ever added without your yes.' : 'The Almanac plans sessions on this device. Google Calendar is intentionally left disconnected for now.' },
     { t: 'Links', r: s.links, d: s.links === 'ready' ? 'Pages, papers and feeds can be brought in from a link.' : 'Reading a page from its link needs the full app. You can still save a link as a bookmark, or paste its words.' },
     { t: 'Project Gutenberg and Open Library', r: s.books, d: s.books === 'ready' ? 'You can search both from the library.' : 'Searching them needs the full app or a direct connection.' }];
   return <><section className="setting"><Account /></section><Part t="Connections"><ul className="reach">{rows.map((x) => <li key={x.t} className={'is-' + x.r}><span><b>{x.t}</b>{x.d}</span><small>{REACH[x.r]}</small></li>)}</ul>{isPreview && <p className="text-soft">This is the light version of Marginalia, which runs entirely on your device. The setup guide in the project explains how to host the full one.</p>}</Part></>;
