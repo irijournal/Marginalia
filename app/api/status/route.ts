@@ -10,6 +10,8 @@ export async function GET() {
   return NextResponse.json({
     where: 'web',
     fig: 'off',
+    links: 'off',
+    books: 'off',
     calendar: session ? 'ready' : configured ? 'connect' : 'setup',
     cloud: 'off',
     ...(session ? { account: session.email } : {}),
