@@ -28,14 +28,14 @@ Project: `Marginalia`
 Project ref: `qyngnbakqocpjhbmqpfh`
 Project URL: `https://qyngnbakqocpjhbmqpfh.supabase.co`
 
-Set these Vercel environment variables for Preview and Production:
+These variables have been added to the `marginalia` Vercel project's Preview environment for the `feat/non-calendar-backend` branch only. Production is deliberately unchanged. The same two values must be added to any other Vercel project that serves Marginalia. For production, add them only after the Preview has passed verification.
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://qyngnbakqocpjhbmqpfh.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_... 
 ```
 
-Use the project's **publishable** key, not a secret/service-role key. The database migration creates `public.marginalia_records` with RLS policies scoped to `auth.uid()`. Email magic-link sign-in is exposed under Settings → Account and connections. In Supabase Auth, set the Site URL to the deployed Marginalia origin and add that origin to the allowed redirect URLs.
+Use the project's **publishable** key, not a secret/service-role key. The database migration is tracked at `supabase/migrations/20270101000100_marginalia_records.sql`; it creates `public.marginalia_records` with RLS policies scoped to `auth.uid()`. Email magic-link sign-in is exposed under Settings → Account and connections. In Supabase Auth, set the Site URL to the deployed Marginalia origin and add that origin to the allowed redirect URLs.
 
 Cloud sync includes reading records, progress, notes, marks, poems, boards, and preferences. Original PDFs, EPUBs and imported book-text blobs remain in IndexedDB on the device; use Marginalia's backup/export to move those files between devices. A private Storage bucket and blob sync are a separate follow-up.
 
