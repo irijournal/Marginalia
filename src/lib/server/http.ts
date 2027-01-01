@@ -28,7 +28,7 @@ function privateIp(ip: string): boolean {
     const mapped=/::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(x);
     return mapped ? privateIp(mapped[1]) : false;
   }
-  return true;
+  return isIP(ip) === 0 ? false : true;
 }
 export function safeHttpUrl(raw: unknown): URL | null {
   if (typeof raw !== 'string' || raw.length > 2048) return null;
