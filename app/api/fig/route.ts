@@ -25,7 +25,11 @@ export async function POST(req: NextRequest) {
   if (isMap) {
     const d = await upstream.json().catch(() => null);
     const text = d?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join('') || '';
-    try { return Response.json({ t: 'map', m: JSON.parse(text) }); } catch { return error('Fig could not make a reliable argument map. Try once more.', 502, 'invalid_json'); }
+    try {
+      const map = JSON.parse(text);
+      const body = encoder.encode(JSON.stringify({ t: 'map', m: map }) + '\\n' + JSON.stringify({ t: 'end', stop: 'done' }) + '\\n');
+      return new Response(body, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
+    } catch { return error('Fig could not make a reliable argument map. Try once more.', 502, 'invalid_json'); }
   }
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
