@@ -8,7 +8,7 @@ export async function GET() {
     calendar: 'off',
     links: 'ready',
     books: 'ready',
-    cloud: supabase ? 'setup' : 'off',
-    note: !supabase ? 'Cloud sync needs Supabase URL and publishable key.' : undefined,
+    cloud: supabase ? 'connect' : 'off',
+    note: !supabase ? 'Cloud sync needs the Supabase project URL and publishable key in Vercel.' : undefined,
   });
 }
