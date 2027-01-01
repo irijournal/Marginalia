@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { error, fetchPublic, json, readLimited, safeHttpUrl } from '@/lib/server/http';
+import { error, fetchPublicUrl, json, readLimited, safeHttpUrl } from '@/lib/server/http';
 export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const url = safeHttpUrl(req.nextUrl.searchParams.get('url'));
