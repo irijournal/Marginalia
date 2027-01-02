@@ -54,7 +54,7 @@ function ReaderExchange() {
     {sent.length>0&&<div className="stack mt-5"><h3>Your recommendations</h3>{sent.map(r=><p key={r.id} className="text-soft">{r.title} · {r.status==='new'?'Sent':r.status==='kept'?'Kept':'Put aside'}</p>)}</div>}
   </section>;
 }
-\n/* ---------- a letter ---------- */
+/* ---------- a letter ---------- */
 async function keep(r: Recommendation) {
   const twin = findTwin(r.title, r.author, r.url); patch('recommendations', r.id, { status: 'kept' }); if (twin) { say(`${twin.title} already lives in your library.`, { act: { t: 'Open it', go: () => go({ room: 'library', id: twin.id }) } }); return; }
   const d = draftBook(r), b = await addBook({ title: r.title, author: r.author, hood: d.hood, design: d.design, about: r.why, kind: 'book', format: 'bookmark', shelves: ['Inbox'], source: { kind: 'friend', url: r.url, note: [r.from && `${r.from} recommended it.`, r.quote && `They like the line “${r.quote}”.`].filter(Boolean).join(' ') } });
