@@ -49,7 +49,7 @@ const last = (s: string) => s.split(' ').pop() ?? '';
 const count = (l: string[]) => { const m = new Map<string, number>(); l.forEach((x) => m.set(x, (m.get(x) ?? 0) + 1)); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
 
 function Cover({ b, show }: { b: Book; show: (b: Book) => void }) {
-  return <a className="cover-link" href={href({ room: 'library', id: b.id })} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); show(b); }}><Front b={b} /><span><b>{b.title}</b><small>{b.author || 'Unknown author'}</small>{b.state === 'reading' || b.state === 'paused' ? <span className="bar mt-1.5 block" role="img" aria-label={stateWord(b)}><i style={{ width: `${Math.max(3, b.progress * 100)}%` }} /></span> : b.state === 'completed' ? <small className="hand">Finished {b.finishedAt ? when(b.finishedAt) : ''}</small> : b.format === 'bookmark' ? <small className="hand">Link only</small> : null}</span></a>;
+  return <a className="cover-link" href={href({ room: 'library', id: b.id })} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); show(b); }}><Front b={b} /><span><b>{b.title}</b><small>{b.author || 'Unknown author'}</small>{b.state === 'completed' ? <small className="hand">Finished {b.finishedAt ? when(b.finishedAt) : ''}</small> : b.format === 'bookmark' ? <small className="hand">Link only</small> : null}</span></a>;
 }
 function Shelves({ books, show }: { books: Book[]; show: (b: Book) => void }) {
   const [per, setPer] = useState(18); useEffect(() => { const f = () => setPer(Math.max(5, Math.floor(Math.min(1000, innerWidth - (innerWidth > 900 ? 420 : 40)) / 43))); f(); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
