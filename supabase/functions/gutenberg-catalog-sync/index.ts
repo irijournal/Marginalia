@@ -15,9 +15,12 @@ Deno.serve(async (req: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return Response.json({ error: "Catalogue sync is not configured." }, { status: 500 });
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: acquired, error: lockError } = await db.rpc("begin_gutenberg_catalog_sync");
+  const token = req.headers.get("x-gutenberg-sync-token");
+  if (!token) return Response.json({ error: "Sync authorization required." }, { status: 401 });
+  const { data: gate, error: lockError } = await db.rpc("begin_gutenberg_catalog_sync", { p_token: token });
   if (lockError) return Response.json({ error: "Could not acquire catalogue sync lock." }, { status: 500 });
-  if (!acquired) return Response.json({ ok: true, skipped: true, reason: "A recent or active sync already exists." });
+  if (gate === "unauthorized") return Response.json({ error: "Sync authorization failed." }, { status: 401 });
+  if (gate !== "started") return Response.json({ ok: true, skipped: true, reason: "A recent or active sync already exists." });
 
   let processed = 0;
   try {
