@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { error } from '@/lib/server/http';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 15;
+export const maxDuration = 30;
 
 type GutenbergItem = {
   id: number; title: string; author: string; subjects: string[];
@@ -25,7 +25,7 @@ async function indexedSearch(q: string, subject: boolean, lang: string, page: nu
           search_query: q, search_subject: subject, language_filter: lang || null,
           result_limit: 20, result_offset: (page - 1) * 20,
         }),
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(8000),
         cache: 'no-store',
       });
       if (!response.ok) {
