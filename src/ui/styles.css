@@ -107,3 +107,14 @@
   .card { background: var(--lift); border: 5px solid transparent; border-image: var(--frame-thin) 9 / 5px / 1px stretch; padding: .8rem .95rem; } .stack > * + * { margin-top: calc(1rem * var(--gap)); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+
+
+/* Mobile polish: keep the town masthead crisp and navigation comfortably raised. */
+@media (max-width: 899px) {
+  .over-sky .running { background: var(--paper); color: var(--ink); }
+  .running .mark { filter: none; text-shadow: none; }
+  .dock { inset: auto 10px calc(env(safe-area-inset-bottom) + 8px); border-radius: 14px 18px 15px 19px; overflow: hidden; box-shadow: 0 -1px 0 var(--line), 0 3px 14px rgb(23 34 77 / .12); }
+  .dock a, .dock button { padding-top: .38rem; padding-bottom: .38rem; }
+  :root { --dock: 76px; }
+  main { padding-bottom: 88px; }
+}
