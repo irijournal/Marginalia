@@ -1,0 +1,2 @@
+[functions.gutenberg-catalog-sync]
+verify_jwt = false

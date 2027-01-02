@@ -6,6 +6,7 @@ import { go } from '../lib/router';
 import { openLink } from '../lib/platform';
 import { canShare, codeIn, draftBook, letterId, linkTo, mail, openName, pass, seal, sealName, tidyLetter, unseal, whatsapp, type Letter } from '../lib/letters';
 import type { Recommendation } from '../lib/types';
+import { getAuthClient } from '../lib/cloud-supabase';
 import { Front, SolidBook } from '../ui/BookArt';
 import { Button, Demo, Empty, Field, Input, Menu, Page, Sheet, TextArea, say, when } from '../ui/kit';
 
@@ -14,7 +15,7 @@ export default function Letterbox({ id, sub }: { id?: string; sub?: string }) { 
 
 function Box() {
   const list = useAll('recommendations'), [open, setOpen] = useState<'ask' | 'jot' | 'paste' | null>(null), waiting = list.filter((r) => r.status === 'new').sort((a, b) => b.at - a.at), done = list.filter((r) => r.status !== 'new').sort((a, b) => b.up - a.up);
-  return <Page title="Letterbox" lead="Books other people think you should meet." act={<Button look="solid" icon="letterbox" onClick={() => setOpen('ask')}>Ask someone for a book</Button>}>
+  return <Page title="Letterbox" lead="Books other people think you should meet." act={<Button look="solid" icon="letterbox" onClick={() => setOpen('ask')}>Ask someone for a book</Button>}>\n    <ReaderExchange />
     {waiting.length ? <div className="letters">{waiting.map((r) => <Paper key={r.id} r={r} />)}</div> : <Empty motif="letter" title="No letters waiting" act={<Button onClick={() => setOpen('ask')}>Ask someone for a book</Button>}>Ask a friend what you should read next. They write it on a small page, without an account, and it arrives here with its own cover.</Empty>}
     <div className="letter-more"><Button icon="pencil" onClick={() => setOpen('jot')}>Write one down yourself</Button><Button look="text" onClick={() => setOpen('paste')}>Paste a letter someone sent</Button></div>
     {done.length > 0 && <section className="mt-8"><div className="index-head"><h2>Answered</h2></div><ul className="answered">{done.map((r) => <Answered key={r.id} r={r} />)}</ul></section>}
@@ -22,6 +23,37 @@ function Box() {
   </Page>;
 }
 
+
+function ReaderExchange() {
+  const p = usePrefs(), client = getAuthClient();
+  const [name, setName] = useState(p.name ?? ''), [query, setQuery] = useState(''), [matches, setMatches] = useState<{user_id:string;display_name:string}[]>([]);
+  const [selected, setSelected] = useState<{user_id:string;display_name:string}|null>(null), [title,setTitle]=useState(''), [author,setAuthor]=useState(''), [note,setNote]=useState('');
+  const [incoming,setIncoming]=useState<any[]>([]), [sent,setSent]=useState<any[]>([]), [busy,setBusy]=useState(false), [message,setMessage]=useState('');
+  const refresh = async () => {
+    if (!client) return;
+    const {data:{user}} = await client.auth.getUser(); if (!user) return;
+    if (name.trim().length >= 2) await client.from('reader_profiles').upsert({user_id:user.id,display_name:name.trim(),updated_at:new Date().toISOString()});
+    const [received, delivered] = await Promise.all([
+      client.from('book_recommendations').select('id,title,author,note,created_at,status,sender_id').eq('recipient_id',user.id).order('created_at',{ascending:false}).limit(50),
+      client.from('book_recommendations').select('id,title,author,note,created_at,status,recipient_id').eq('sender_id',user.id).order('created_at',{ascending:false}).limit(30)
+    ]);
+    if (!received.error) setIncoming(received.data ?? []); if (!delivered.error) setSent(delivered.data ?? []);
+  };
+  useEffect(()=>{ void refresh(); },[name]);
+  useEffect(()=>{const timer=setTimeout(async()=>{if(!client||query.trim().length<2){setMatches([]);return;} const {data:{user}}=await client.auth.getUser(); if(!user)return; const {data}=await client.from('reader_profiles').select('user_id,display_name').ilike('display_name',`%${query.trim().replace(/[%_]/g,'')}%`).neq('user_id',user.id).order('display_name').limit(12);setMatches(data??[]);},250);return()=>clearTimeout(timer);},[query]);
+  const send=async()=>{if(!client||!selected||!title.trim())return;setBusy(true);setMessage('');try{const {data:{user}}=await client.auth.getUser();if(!user)throw new Error('Please sign in again.');const {error}=await client.from('book_recommendations').insert({sender_id:user.id,recipient_id:selected.user_id,title:title.trim(),author:author.trim(),note:note.trim()});if(error)throw error;setMessage(`Sent to ${selected.display_name}!`);setTitle('');setAuthor('');setNote('');setSelected(null);await refresh();}catch(e){setMessage((e as Error).message||'Could not send this recommendation.');}finally{setBusy(false);}};
+  const status=async(id:string,next:'kept'|'passed')=>{if(!client)return;const {error}=await client.from('book_recommendations').update({status:next}).eq('id',id);if(error){setMessage('Could not update this recommendation.');return;}await refresh();};
+  return <section className="setting" style={{marginBottom:24}}>
+    <h2>Find a reader ✿</h2><p className="text-soft">Look up a Marginalia reader by their display name and send a little book recommendation.</p>
+    <Field label="Your display name" hint="This is the name other readers can find. Your email stays private."><Input value={name} maxLength={60} placeholder="The name friends know you by" onChange={e=>{setName(e.target.value);setPrefs({name:e.target.value});}} /></Field>
+    <Field label="Find someone by name"><Input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search readers…" /></Field>
+    {matches.length>0&&<div className="stack">{matches.map(m=><Button key={m.user_id} look={selected?.user_id===m.user_id?'solid':'line'} onClick={()=>setSelected(m)}>{m.display_name}</Button>)}</div>}
+    {selected&&<div className="stack"><p>Recommend a book to <b>{selected.display_name}</b></p><Field label="Book title"><Input value={title} onChange={e=>setTitle(e.target.value)} maxLength={200}/></Field><Field label="Author"><Input value={author} onChange={e=>setAuthor(e.target.value)} maxLength={120}/></Field><Field label="A little note"><TextArea value={note} onChange={e=>setNote(e.target.value)} maxLength={1200}/></Field><Button look="solid" disabled={!title.trim()||busy} onClick={()=>void send()}>{busy?'Sending…':'Send recommendation'}</Button></div>}
+    {message&&<p role="status" className="text-soft">{message}</p>}
+    {incoming.length>0&&<div className="stack mt-5"><h3>Books sent to you</h3>{incoming.map(r=><article key={r.id} className="letter"><div className="letter-words"><h2>{r.title}</h2>{r.author&&<p className="letter-by">{r.author}</p>}{r.note&&<p className="letter-why">{r.note}</p>}<p className="letter-from">A fellow Marginalia reader</p>{r.status==='new'?<div className="letter-acts"><Button look="solid" onClick={()=>void status(r.id,'kept')}>Keep it</Button><Button look="text" onClick={()=>void status(r.id,'passed')}>Not now</Button></div>:<p className="text-soft">{r.status==='kept'?'Kept':'Put aside'}</p>}</div></article>)}</div>}
+    {sent.length>0&&<div className="stack mt-5"><h3>Your recommendations</h3>{sent.map(r=><p key={r.id} className="text-soft">{r.title} · {r.status==='new'?'Sent':r.status==='kept'?'Kept':'Put aside'}</p>)}</div>}
+  </section>;
+}
 /* ---------- a letter ---------- */
 async function keep(r: Recommendation) {
   const twin = findTwin(r.title, r.author, r.url); patch('recommendations', r.id, { status: 'kept' }); if (twin) { say(`${twin.title} already lives in your library.`, { act: { t: 'Open it', go: () => go({ room: 'library', id: twin.id }) } }); return; }
@@ -46,16 +78,17 @@ function Answered({ r }: { r: Recommendation }) {
 }
 
 /* ---------- asking, writing down, pasting ---------- */
-function Ways({ text, url, subject, main = 'Send the link' }: { text: string; url: string; subject: string; main?: string }) {
+function Ways({ text, url, subject, main = 'Send the link', recipient }: { text: string; url: string; subject: string; main?: string; recipient?: string }) {
   const send = async () => { const how = await pass(text, url); if (how === 'copied') say('Copied. Paste it into any chat.'); };
-  return <div className="ways"><Button look="solid" icon={canShare() ? 'share' : 'copy'} onClick={() => void send()}>{canShare() ? main : 'Copy the message'}</Button><a className="btn btn-line" href={whatsapp(text, url)} target="_blank" rel="noopener noreferrer">WhatsApp</a><a className="btn btn-line" href={mail(subject, text, url)}>Email</a></div>;
+  return <div className="ways"><Button look="solid" icon={canShare() ? 'share' : 'copy'} onClick={() => void send()}>{canShare() ? main : 'Copy the message'}</Button><a className="btn btn-line" href={whatsapp(text, url)} target="_blank" rel="noopener noreferrer">WhatsApp</a><a className="btn btn-line" href={mail(subject, text, url, recipient)}>Email</a></div>;
 }
 function Ask({ onClose }: { onClose: () => void }) {
-  const p = usePrefs(), [name, setName] = useState(p.name ?? ''), url = useMemo(() => linkTo('write', sealName(name)), [name]), text = 'Which book should I read next? You can write it here, no account needed:';
+  const p = usePrefs(), [name, setName] = useState(p.name ?? ''), [email, setEmail] = useState(''), url = useMemo(() => linkTo('write', sealName(name)), [name]), text = 'Which book should I read next? You can write it here, no account needed:';
   return <Sheet title="Ask someone for a book" onClose={onClose}><div className="stack">
     <p>They open a small page, write down a book and why, and send you a link back. Open that link and the letter lands here.</p>
     <Field label="Your name, as they know you" hint="It goes into the link so they can see who is asking. Leave it empty if you like."><Input value={name} maxLength={60} autoComplete="given-name" onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== p.name && setPrefs({ name: name.trim() })} /></Field>
-    <p className="message">{text}</p><Ways text={text} url={url} subject="Which book should I read next?" />
+    <Field label="Their email address" hint="Optional. The Email button opens your mail app with the invitation addressed to them."><Input type="email" inputMode="email" autoComplete="email" placeholder="friend@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+    <p className="message">{text}</p><Ways text={text} url={url} subject="Which book should I read next?" recipient={email.trim()} />
     <p className="text-soft">Nothing is stored on a server. The question and the answer travel inside the links.</p>
   </div></Sheet>;
 }
