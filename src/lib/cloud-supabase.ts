@@ -8,6 +8,7 @@ import { setStatus } from './platform';
 let client: SupabaseClient | undefined;
 let started = false;
 let userId = '';
+let syncEpoch = 0;
 let stopChanges: (() => void) | undefined;
 let stopPrefs: (() => void) | undefined;
 const getClient = () => {
@@ -16,34 +17,37 @@ const getClient = () => {
   return client ??= createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 };
 const row = (collection: string, record_id: string, payload: unknown, updated_at: number, deleted = false) => ({ collection, record_id, payload, updated_at, deleted });
-async function writeRows(list: ReturnType<typeof row>[]) {
-  if (!client || !userId || !list.length) return;
-  const batch = list.map((x) => ({ ...x, user_id: userId }));
+async function writeRows(list: ReturnType<typeof row>[], owner = userId) {
+  if (!client || !owner || !list.length) return;
+  const batch = list.map((x) => ({ ...x, user_id: owner }));
   const { error } = await client.from('marginalia_records').upsert(batch, { onConflict: 'user_id,collection,record_id' });
   if (error) throw error;
 }
-async function saveChange(c: Change) {
-  if (!userId) return;
-  await writeRows([row(c.coll, c.id, c.rec, c.rec?.up ?? Date.now(), !c.rec)]);
+async function saveChange(c: Change, owner: string) {
+  await writeRows([row(c.coll, c.id, c.rec, c.rec?.up ?? Date.now(), !c.rec)], owner);
 }
-async function savePreferences(p: Prefs) {
-  if (!userId) return;
-  await writeRows([row('_prefs', 'root', p, p.up || Date.now())]);
+async function savePreferences(p: Prefs, owner: string) {
+  await writeRows([row('_prefs', 'root', p, p.up || Date.now())], owner);
 }
 async function syncUser(session: Session | null) {
+  const epoch = ++syncEpoch;
   if (!session?.user) {
     stopChanges?.(); stopPrefs?.(); stopChanges = undefined; stopPrefs = undefined; userId = '';
     await switchAccountScope(null);
+    if (epoch !== syncEpoch) return;
     setStatus({ cloud: 'connect', account: undefined }); return;
   }
   if (userId === session.user.id) return;
   stopChanges?.(); stopPrefs?.(); stopChanges = undefined; stopPrefs = undefined;
   userId = session.user.id;
-  await switchAccountScope(userId);
+  const owner = userId;
+  await switchAccountScope(owner);
+  if (epoch !== syncEpoch || userId !== owner) return;
   setStatus({ cloud: 'checking', account: session.user.email });
   try {
     const { data, error } = await client!.from('marginalia_records').select('collection,record_id,payload,updated_at,deleted');
     if (error) throw error;
+    if (epoch !== syncEpoch || userId !== owner) return;
     const remote = new Map<string, any>();
     for (const item of data || []) {
       remote.set(item.collection + '/' + item.record_id, item);
@@ -63,14 +67,19 @@ async function syncUser(session: Session | null) {
     }
     const prefs = getPrefs(), oldPrefs = remote.get('_prefs/root');
     if (!oldPrefs || Number(oldPrefs.updated_at) < prefs.up || oldPrefs.deleted) pending.push(row('_prefs', 'root', prefs, prefs.up || Date.now()));
-    for (let i = 0; i < pending.length; i += 100) await writeRows(pending.slice(i, i + 100));
-    stopChanges = onChange((c) => { void saveChange(c).catch(() => setStatus({ cloud: 'off', note: 'Cloud sync paused. Your local copy is safe.' })); });
-    stopPrefs = onPrefs((p) => { void savePreferences(p).catch(() => setStatus({ cloud: 'off', note: 'Cloud sync paused. Your local copy is safe.' })); });
+    for (let i = 0; i < pending.length; i += 100) {
+      if (epoch !== syncEpoch || userId !== owner) return;
+      await writeRows(pending.slice(i, i + 100), owner);
+    }
+    if (epoch !== syncEpoch || userId !== owner) return;
+    stopChanges = onChange((c) => { void saveChange(c, owner).catch(() => { if (epoch === syncEpoch) setStatus({ cloud: 'off', note: 'Cloud sync paused. Your local copy is safe.' }); }); });
+    stopPrefs = onPrefs((p) => { void savePreferences(p, owner).catch(() => { if (epoch === syncEpoch) setStatus({ cloud: 'off', note: 'Cloud sync paused. Your local copy is safe.' }); }); });
     setStatus({ cloud: 'ready', account: session.user.email });
   } catch {
+    if (epoch !== syncEpoch) return;
     stopChanges?.(); stopPrefs?.(); stopChanges = undefined; stopPrefs = undefined;
     userId = ''; await switchAccountScope(null);
-    setStatus({ cloud: 'off', account: session.user.email, note: 'Could not sync. Your books remain saved on this device.' });
+    if (epoch === syncEpoch) setStatus({ cloud: 'off', account: session.user.email, note: 'Could not sync. Your books remain saved on this device.' });
   }
 }
 export async function start() {
