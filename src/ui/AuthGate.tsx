@@ -177,8 +177,8 @@ export function AuthGate() {
   const subtitle = mode === 'signup' ? 'Create your own private Marginalia account.' : mode === 'forgot' ? 'We will send a password-reset link to your email.' : 'Your books, notes and margins are waiting inside.';
   return <div style={pageStyle}>
     <div className="desk-layout">
-      <section className="desk-art" aria-label="A little illustrated writing desk">
-        <span className="desk-stamp">READ · WRITE · REPEAT</span>
+      <section className="desk-art" aria-label="Marginalia illustration">
+        <span className="desk-stamp" aria-hidden="true">MARGINALIA</span>
         <div className="desk-copy">
           <div style={{font:'700 11px system-ui,sans-serif',letterSpacing:3,color:'#f1cf42'}}>WELCOME TO YOUR LITTLE WORLD</div>
           <h1>Words are<br/>your kind<br/>of magic.</h1>
