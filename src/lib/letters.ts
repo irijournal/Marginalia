@@ -44,7 +44,7 @@ export async function pass(text: string, url: string): Promise<'shared' | 'copie
   return (await copyText(`${text} ${url}`)) ? 'copied' : 'no';
 }
 export const whatsapp = (text: string, url: string) => `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`;
-export const mail = (subject: string, text: string, url: string) => `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${text}\n\n${url}`)}`;
+export const mail = (subject: string, text: string, url: string, recipient = '') => `mailto:${encodeURIComponent(recipient.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${text}\\n\\n${url}`)}`;
 
 /** The book as it would stand in the library, so a letter can show its cover and spine before it is kept. */
 export function draftBook(l: Pick<Letter, 'title' | 'author' | 'why'>): Book {
