@@ -46,16 +46,17 @@ function Answered({ r }: { r: Recommendation }) {
 }
 
 /* ---------- asking, writing down, pasting ---------- */
-function Ways({ text, url, subject, main = 'Send the link' }: { text: string; url: string; subject: string; main?: string }) {
+function Ways({ text, url, subject, main = 'Send the link', recipient }: { text: string; url: string; subject: string; main?: string; recipient?: string }) {
   const send = async () => { const how = await pass(text, url); if (how === 'copied') say('Copied. Paste it into any chat.'); };
-  return <div className="ways"><Button look="solid" icon={canShare() ? 'share' : 'copy'} onClick={() => void send()}>{canShare() ? main : 'Copy the message'}</Button><a className="btn btn-line" href={whatsapp(text, url)} target="_blank" rel="noopener noreferrer">WhatsApp</a><a className="btn btn-line" href={mail(subject, text, url)}>Email</a></div>;
+  return <div className="ways"><Button look="solid" icon={canShare() ? 'share' : 'copy'} onClick={() => void send()}>{canShare() ? main : 'Copy the message'}</Button><a className="btn btn-line" href={whatsapp(text, url)} target="_blank" rel="noopener noreferrer">WhatsApp</a><a className="btn btn-line" href={mail(subject, text, url, recipient)}>Email</a></div>;
 }
 function Ask({ onClose }: { onClose: () => void }) {
-  const p = usePrefs(), [name, setName] = useState(p.name ?? ''), url = useMemo(() => linkTo('write', sealName(name)), [name]), text = 'Which book should I read next? You can write it here, no account needed:';
+  const p = usePrefs(), [name, setName] = useState(p.name ?? ''), [email, setEmail] = useState(''), url = useMemo(() => linkTo('write', sealName(name)), [name]), text = 'Which book should I read next? You can write it here, no account needed:';
   return <Sheet title="Ask someone for a book" onClose={onClose}><div className="stack">
     <p>They open a small page, write down a book and why, and send you a link back. Open that link and the letter lands here.</p>
     <Field label="Your name, as they know you" hint="It goes into the link so they can see who is asking. Leave it empty if you like."><Input value={name} maxLength={60} autoComplete="given-name" onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== p.name && setPrefs({ name: name.trim() })} /></Field>
-    <p className="message">{text}</p><Ways text={text} url={url} subject="Which book should I read next?" />
+    <Field label="Their email address" hint="Optional. The Email button opens your mail app with the invitation addressed to them."><Input type="email" inputMode="email" autoComplete="email" placeholder="friend@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+    <p className="message">{text}</p><Ways text={text} url={url} subject="Which book should I read next?" recipient={email.trim()} />
     <p className="text-soft">Nothing is stored on a server. The question and the answer travel inside the links.</p>
   </div></Sheet>;
 }
