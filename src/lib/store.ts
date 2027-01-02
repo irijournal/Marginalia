@@ -36,6 +36,11 @@ export function openIdb(): Promise<IDBDatabase | null> {
 const req = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 
 let durable = true;
+// Personal records are partitioned by authenticated identity. Book blobs deliberately stay shared on-device.
+let activeScope = 'device';
+const scopedKey = (key: string) => activeScope === 'device' ? key : `user:${activeScope}::${key}`;
+const belongsToScope = (key: string, scope = activeScope) => scope === 'device' ? !key.includes('::') : key.startsWith(`user:${scope}::`);
+const unscopedKey = (key: string, scope = activeScope) => scope === 'device' ? key : key.slice(`user:${scope}::`.length);
 /** False when this browser will not let us keep anything between visits. */
 export const isDurable = () => durable;
 
@@ -50,7 +55,7 @@ async function flush() {
   if (!d) { durable = false; tell('saved'); return; }
   try {
     const tx = d.transaction(['recs', 'meta'], 'readwrite');
-    for (const [k, v] of batch) { const s = tx.objectStore(k.startsWith('meta/') ? 'meta' : 'recs'); if (v === null) s.delete(k); else s.put(v, k); }
+    for (const [k, v] of batch) { const raw = k.includes('::') ? k.slice(k.indexOf('::') + 2) : k; const s = tx.objectStore(raw.startsWith('meta/') ? 'meta' : 'recs'); if (v === null) s.delete(k); else s.put(v, k); }
     tx.commit?.(); // sent off at once, so it also lands when the page is being closed
     await new Promise<void>((ok, no) => { tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); });
     savedAt.t = Date.now(); savedAt.failed = false;
@@ -61,7 +66,7 @@ async function flush() {
   }
   tell('saved');
 }
-const queue = (k: string, v: unknown) => { dirty.set(k, v); timer ??= setTimeout(flush, 120); };
+const queue = (k: string, v: unknown) => { dirty.set(scopedKey(k), v); timer ??= setTimeout(flush, 120); };
 export const flushNow = flush;
 export const useSaved = () => useSyncExternalStore((f) => listen('saved', f), () => (savedAt.failed ? -1 : savedAt.t), () => 0);
 
@@ -169,8 +174,11 @@ export function openStore(): Promise<boolean> {
     const d = await openIdb();
     if (!d) { durable = false; return true; }
     const tx = d.transaction(['recs', 'meta']);
-    const [keys, vals, p] = await Promise.all([req(tx.objectStore('recs').getAllKeys()), req(tx.objectStore('recs').getAll()), req(tx.objectStore('meta').get('meta/prefs'))]);
-    keys.forEach((k, i) => { const [c, id] = String(k).split('/') as [CollName, Id]; if (mem[c] && !mem[c].has(id)) (mem[c] as Map<Id, unknown>).set(id, vals[i]); });
+    const [keys, vals, metaKeys, metaVals] = await Promise.all([req(tx.objectStore('recs').getAllKeys()), req(tx.objectStore('recs').getAll()), req(tx.objectStore('meta').getAllKeys()), req(tx.objectStore('meta').getAll())]);
+    const relevant = keys.map((k, i) => ({ key: String(k), value: vals[i] })).filter(x => belongsToScope(x.key));
+    relevant.forEach(({ key, value }) => { const raw = unscopedKey(key); const [c, id] = raw.split('/') as [CollName, Id]; if (mem[c] && !mem[c].has(id)) (mem[c] as Map<Id, unknown>).set(id, value); });
+    const prefIndex = metaKeys.findIndex(k => String(k) === scopedKey('meta/prefs'));
+    const p = prefIndex >= 0 ? metaVals[prefIndex] : undefined;
     COLLS.forEach((c) => { snaps.delete(c); tell(c); });
     if (p) { prefs = merge(DEFAULT_PREFS, p); tell('prefs'); }
     try {
@@ -178,10 +186,11 @@ export function openStore(): Promise<boolean> {
       channel.onmessage = async (e: MessageEvent<string[]>) => {
         const t = d.transaction(['recs', 'meta']);
         for (const k of e.data) {
-          if (dirty.has(k)) continue;
-          if (k === 'meta/prefs') { const v = await req(t.objectStore('meta').get(k)); if (v) { prefs = merge(DEFAULT_PREFS, v); tell('prefs'); } continue; }
-          if (k.startsWith('meta/')) continue;
-          const [c, id] = k.split('/') as [CollName, Id];
+          if (!belongsToScope(k) || dirty.has(k)) continue;
+          const raw = unscopedKey(k);
+          if (raw === 'meta/prefs') { const v = await req(t.objectStore('meta').get(k)); if (v) { prefs = merge(DEFAULT_PREFS, v); tell('prefs'); } continue; }
+          if (raw.startsWith('meta/')) continue;
+          const [c, id] = raw.split('/') as [CollName, Id];
           const v = await req(t.objectStore('recs').get(k));
           if (v) (mem[c] as Map<Id, unknown>).set(id, v); else mem[c].delete(id);
           touch(c, id);
@@ -191,10 +200,32 @@ export function openStore(): Promise<boolean> {
     try { void navigator.storage?.persist?.(); } catch { /* not offered here */ }
     addEventListener('pagehide', () => { void flush(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) void flush(); });
-    return keys.length === 0 && !p;
+    return relevant.length === 0 && !p;
   })();
   return opened;
 }
+/** Switch the in-memory and IndexedDB record namespace. Device-only book blobs are untouched. */
+let scopeEpoch = 0;
+export async function switchAccountScope(next: string | null) {
+  const scope = next ? next : 'device';
+  if (scope === activeScope) return;
+  const epoch = ++scopeEpoch;
+  await flush();
+  if (epoch !== scopeEpoch) return;
+  activeScope = scope;
+  COLLS.forEach(c => { mem[c].clear(); snaps.delete(c); tell(c); });
+  prefs = DEFAULT_PREFS; tell('prefs');
+  const d = await openIdb();
+  if (!d || epoch !== scopeEpoch) return;
+  const tx = d.transaction(['recs', 'meta']);
+  const [keys, vals, metaKeys, metaVals] = await Promise.all([req(tx.objectStore('recs').getAllKeys()), req(tx.objectStore('recs').getAll()), req(tx.objectStore('meta').getAllKeys()), req(tx.objectStore('meta').getAll())]);
+  if (epoch !== scopeEpoch) return;
+  keys.forEach((k, i) => { const key = String(k); if (!belongsToScope(key)) return; const [c, id] = unscopedKey(key).split('/') as [CollName, Id]; if (mem[c]) (mem[c] as Map<Id, unknown>).set(id, vals[i]); });
+  const pi = metaKeys.findIndex(k => String(k) === scopedKey('meta/prefs'));
+  if (pi >= 0 && metaVals[pi]) prefs = merge(DEFAULT_PREFS, metaVals[pi]);
+  COLLS.forEach(c => { snaps.delete(c); tell(c); }); tell('prefs');
+}
+
 export async function eraseEverything() {
   for (const c of COLLS) for (const r of [...all(c)]) drop(c, r.id);
   await flush();

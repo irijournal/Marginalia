@@ -1,6 +1,6 @@
 'use client';
 import { createClient, type SupabaseClient, type Session } from '@supabase/supabase-js';
-import { all, getPrefs, onChange, onPrefs, receive, receivePrefs, type Change } from './store';
+import { all, getPrefs, onChange, onPrefs, receive, receivePrefs, switchAccountScope, type Change } from './store';
 import { COLLS, type CollName, type Collections } from './types';
 import type { Prefs } from './prefs';
 import { setStatus } from './platform';
@@ -32,11 +32,14 @@ async function savePreferences(p: Prefs) {
 }
 async function syncUser(session: Session | null) {
   if (!session?.user) {
-    userId = ''; stopChanges?.(); stopPrefs?.(); stopChanges = undefined; stopPrefs = undefined;
+    stopChanges?.(); stopPrefs?.(); stopChanges = undefined; stopPrefs = undefined; userId = '';
+    await switchAccountScope(null);
     setStatus({ cloud: 'connect', account: undefined }); return;
   }
   if (userId === session.user.id) return;
-  stopChanges?.(); stopPrefs?.(); userId = session.user.id;
+  stopChanges?.(); stopPrefs?.(); stopChanges = undefined; stopPrefs = undefined;
+  userId = session.user.id;
+  await switchAccountScope(userId);
   setStatus({ cloud: 'checking', account: session.user.email });
   try {
     const { data, error } = await client!.from('marginalia_records').select('collection,record_id,payload,updated_at,deleted');
@@ -65,7 +68,9 @@ async function syncUser(session: Session | null) {
     stopPrefs = onPrefs((p) => { void savePreferences(p).catch(() => setStatus({ cloud: 'off', note: 'Cloud sync paused. Your local copy is safe.' })); });
     setStatus({ cloud: 'ready', account: session.user.email });
   } catch {
-    userId = ''; setStatus({ cloud: 'off', account: session.user.email, note: 'Could not sync. Your books remain saved on this device.' });
+    stopChanges?.(); stopPrefs?.(); stopChanges = undefined; stopPrefs = undefined;
+    userId = ''; await switchAccountScope(null);
+    setStatus({ cloud: 'off', account: session.user.email, note: 'Could not sync. Your books remain saved on this device.' });
   }
 }
 export async function start() {
