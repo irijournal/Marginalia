@@ -1,6 +1,6 @@
 'use client';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { drop, getMeta, patch, put, setMeta, setPrefs } from '../lib/store';
+import { drop, patch, put, setPrefs } from '../lib/store';
 import { go, holdBack, leave as goBack } from '../lib/router';
 import { isPage, type Pos } from '../lib/types';
 import { startSession } from '../lib/life';
@@ -45,8 +45,6 @@ export function Shell({ d, e, hands, geo, css, stage, dark, children }: { d: Des
 
   /* The bars show themselves once, then get out of the way. */
   useEffect(() => { const el = root.current, keep = () => clearTimeout(t); el?.addEventListener('pointerdown', keep, { once: true }); const t = setTimeout(() => { if (!root.current?.querySelector(matchMedia('(hover: hover)').matches ? '.bar:hover, .bar :focus-visible' : '.bar :focus-visible')) d.setBars(false); }, 4200); return () => clearTimeout(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  /* Said once, the first time the tools slip away, because that is when it is wanted. */
-  const taught = useRef(false); useEffect(() => { if (bars || !phone || writing || taught.current) return; taught.current = true; let off = () => {}; const t = setTimeout(() => void getMeta<number>('taught').then((n) => { if (n) return; setMeta('taught', 1); off = say(geo.scroll ? 'Tap the page to bring the tools back. Swipe sideways to open a margin.' : 'Tap the middle of the page to bring the tools back. Tap an edge, or swipe, to turn.', { ms: 8000 }); addEventListener('pointerdown', off, { once: true, capture: true }); }), 400); return () => { clearTimeout(t); off(); }; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bars]);
   const near = (ev: React.PointerEvent) => { if (ev.pointerType !== 'mouse' || writing || ev.buttons) return; const y = ev.clientY; if (y < 54 || y > innerHeight - 46) { if (!bars) d.setBars(true); } else if (bars && y > 150 && y < innerHeight - 130 && !busy) d.setBars(false); };
   useAwake();
   const keys = { Escape: () => { if (picked) { d.pick(null); getSelection()?.removeAllRanges(); } else if (writing) d.setView('annotated'); else d.setBars(!bars); }, w: () => d.setView(writing ? 'annotated' : 'writing'), b: flip, c: () => d.setPanel('contents'), a: () => d.setPanel('type'), n: () => d.setPanel('notebook'), 'mod+f': (x: KeyboardEvent) => { x.preventDefault(); d.setPanel('find'); }, 'mod+z': (x: KeyboardEvent) => { x.preventDefault(); d.hist.undo(); }, 'mod+shift+z': (x: KeyboardEvent) => { x.preventDefault(); d.hist.redo(); }, 'mod+y': (x: KeyboardEvent) => { x.preventDefault(); d.hist.redo(); }, ...(canSpeak() && { l: () => (listening ? (voice.stop(), setListening(false)) : listen()) }), ...(full() && { q: () => void quiet() }) };
