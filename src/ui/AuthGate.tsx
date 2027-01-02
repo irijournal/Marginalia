@@ -9,14 +9,9 @@ const World = lazy(() => import('./World'));
 type Mode = 'signin' | 'signup' | 'forgot';
 
 const pageStyle = {
-  minHeight: '100dvh',
-  display: 'grid',
-  placeItems: 'center',
-  padding: '28px 18px',
-  position: 'relative' as const,
-  overflow: 'hidden' as const,
-  background: 'radial-gradient(circle at 12% 18%, #ffdce8 0 8%, transparent 24%), radial-gradient(circle at 88% 78%, #d8edff 0 9%, transparent 25%), radial-gradient(circle at 80% 10%, #fff0b8 0 7%, transparent 20%), repeating-linear-gradient(0deg, rgba(181,157,127,.07) 0 1px, transparent 1px 28px), #fffaf1',
-  color: '#4b4050',
+  minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: '28px 18px',
+  position: 'relative' as const, overflow: 'hidden' as const,
+  background: '#f1cf42', color: '#213d2d',
   fontFamily: 'Georgia, "Times New Roman", serif',
 } as const;
 
@@ -181,52 +176,55 @@ export function AuthGate() {
   const heading = mode === 'signup' ? 'Make yourself at home' : mode === 'forgot' ? 'Find your way back' : 'Come on in';
   const subtitle = mode === 'signup' ? 'Create your own private Marginalia account.' : mode === 'forgot' ? 'We will send a password-reset link to your email.' : 'Your books, notes and margins are waiting inside.';
   return <div style={pageStyle}>
-    <style>{`
-      .marginalia-card:before { content: ''; position: absolute; width: 112px; height: 27px; top: -13px; left: calc(50% - 56px); background: rgba(255,211,126,.72); transform: rotate(-2deg); border-left: 1px dashed rgba(185,135,74,.25); border-right: 1px dashed rgba(185,135,74,.25); }
-      .marginalia-sticker { position: absolute; z-index: 2; display: grid; place-items: center; border-radius: 16px; filter: drop-shadow(0 4px 2px rgba(90,70,80,.12)); user-select: none; pointer-events: none; }
-      .marginalia-title { font-family: 'Trebuchet MS', 'Comic Sans MS', cursive; color: #51445c; letter-spacing: -.8px; }
-      .marginalia-label { color: #6e6171; font: 700 13px system-ui, sans-serif; }
-      .marginalia-link { border: 0; padding: 0; background: none; color: #8c668c; text-decoration: underline; text-decoration-style: wavy; text-underline-offset: 3px; cursor: pointer; font: 600 13px system-ui, sans-serif; }
-      .marginalia-input:focus { outline: 3px solid #f8d3df; border-color: #e995ad; }
-      @media (max-width: 520px) { .marginalia-card { padding: 36px 23px 25px !important; } .marginalia-sticker { transform: scale(.82); } }
-    `}</style>
-    <div aria-hidden="true" className="marginalia-sticker" style={{ top: '8%', left: 'max(5%, calc(50% - 330px))', fontSize: 42, transform: 'rotate(-13deg)' }}>🌼</div>
-    <div aria-hidden="true" className="marginalia-sticker" style={{ top: '13%', right: 'max(5%, calc(50% - 340px))', fontSize: 39, transform: 'rotate(12deg)' }}>🖍️</div>
-    <div aria-hidden="true" className="marginalia-sticker" style={{ bottom: '12%', left: 'max(6%, calc(50% - 350px))', fontSize: 38, transform: 'rotate(10deg)' }}>📚</div>
-    <div aria-hidden="true" className="marginalia-sticker" style={{ bottom: '10%', right: 'max(6%, calc(50% - 340px))', fontSize: 39, transform: 'rotate(-12deg)' }}>🍓</div>
-    <EntryCard>
-      <div aria-hidden="true" style={{ position: 'absolute', top: 19, right: 22, fontSize: 25, transform: 'rotate(12deg)' }}>✦</div>
-      <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
-        <span style={{ display: 'inline-grid', placeItems: 'center', width: 38, height: 38, borderRadius: 13, background: '#fce2e8', fontSize: 22, transform: 'rotate(-8deg)' }}>📖</span>
-        <span style={{ font: '700 12px system-ui, sans-serif', letterSpacing: 2, textTransform: 'uppercase', color: '#a47b91' }}>A tiny reading nook</span>
-        <span style={{ color: '#efad68', fontSize: 17 }}>✿</span>
-      </div>
-      <p style={{ margin: 0, fontSize: 13, letterSpacing: 1.7, textTransform: 'uppercase', color: '#a47b91' }}>Marginalia · A reading world</p>
-      <h1 className="marginalia-title" style={{ margin: '15px 0 9px', fontSize: 37, lineHeight: 1.13, fontWeight: 700 }}>{heading} <span aria-hidden="true" style={{ display: 'inline-block', fontSize: 25, color: '#f3a6b7', transform: 'rotate(12deg)' }}>♡</span></h1>
-      <p style={{ margin: '0 0 25px', color: '#667386', font: '14px/1.6 system-ui, sans-serif' }}>{subtitle}</p>
-      <form onSubmit={(event) => void submit(event)}>
-        <label className="marginalia-label" htmlFor="marginalia-login-email" style={{ display: 'block', margin: '0 0 7px' }}>✿ Email address</label>
-        <input id="marginalia-login-email" className="marginalia-input" style={inputStyle} type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
-        {mode !== 'forgot' && <>
-          <label className="marginalia-label" htmlFor="marginalia-login-password" style={{ display: 'block', margin: '16px 0 7px' }}>♡ Password</label>
-          <input id="marginalia-login-password" className="marginalia-input" style={inputStyle} type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} />
-        </>}
-        {mode === 'signup' && <>
-          <label htmlFor="marginalia-confirm-password" style={{ display: 'block', margin: '16px 0 7px', font: '600 13px system-ui, sans-serif' }}>Confirm password</label>
-          <input id="marginalia-confirm-password" className="marginalia-input" style={inputStyle} type="password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
-        </>}
-        <EntryButton disabled={busy}>{busy ? 'One moment…' : mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : 'Sign in'}</EntryButton>
-      </form>
-      {error && <EntryMessage error>{error}</EntryMessage>}
-      {error && !session && <button type="button" onClick={() => setRetryCount((count) => count + 1)} style={{ marginTop: 12, border: '1px solid #9aa9ba', borderRadius: 8, padding: '9px 13px', background: '#fffefa', color: '#314b6c', cursor: 'pointer', font: '600 13px system-ui, sans-serif' }}>Try again</button>}
-      {message && <EntryMessage>{message}</EntryMessage>}
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, marginTop: 20, font: '13px system-ui, sans-serif' }}>
-        {mode === 'signin' ? <>
-          <button type="button" className="marginalia-link" onClick={() => changeMode('signup')}>Create an account ✿</button>
-          <button type="button" className="marginalia-link" onClick={() => changeMode('forgot')}>Forgot password?</button>
-        </> : <button type="button" onClick={() => changeMode('signin')} style={{ border: 0, padding: 0, background: 'none', color: '#314b6c', textDecoration: 'underline', cursor: 'pointer' }}>Back to sign in</button>}
-      </div>
-      <p style={{ margin: '26px 0 0', paddingTop: 17, borderTop: '1px solid #e4e2da', color: '#7a8491', font: '12px/1.6 system-ui, sans-serif' }}>A little corner for books, quotations & unfinished thoughts. Made with a little love and a lot of crayons. ♡</p>
-    </EntryCard>
+    <div className="desk-layout">
+      <section className="desk-art" aria-label="A little illustrated writing desk">
+        <span className="desk-stamp">READ · WRITE · REPEAT</span>
+        <div className="desk-copy">
+          <div style={{font:'700 11px system-ui,sans-serif',letterSpacing:3,color:'#f1cf42'}}>WELCOME TO YOUR LITTLE WORLD</div>
+          <h1>Words are<br/>your kind<br/>of magic.</h1>
+          <p>A home for dog-eared books, half-finished thoughts, favourite lines and the words you want to keep.</p>
+        </div>
+        <svg className="desk-type" viewBox="0 0 520 330" role="img" aria-label="A coral pink vintage typewriter with a note that says writing is the painting of the voice">
+          <rect x="146" y="8" width="230" height="116" rx="3" fill="#fff6df" stroke="#243b2b" strokeWidth="5"/>
+          <text x="261" y="48" textAnchor="middle" fontSize="20" fontFamily="Georgia" fill="#27372a">writing is the</text><text x="261" y="75" textAnchor="middle" fontSize="20" fontFamily="Georgia" fill="#27372a">painting of the voice</text><text x="320" y="101" fontSize="12" fontFamily="Georgia" fill="#27372a">— Voltaire</text>
+          <path d="M85 112 Q260 82 435 112 L462 270 Q455 303 422 308 L97 308 Q62 302 59 270Z" fill="#ef8877" stroke="#243b2b" strokeWidth="6"/>
+          <path d="M87 143 Q260 119 432 143 L440 211 Q260 229 78 211Z" fill="#f39a88" stroke="#243b2b" strokeWidth="4"/>
+          <text x="260" y="184" textAnchor="middle" fontSize="24" fontWeight="bold" letterSpacing="8" fill="#26392c">ROYAL</text>
+          <path d="M79 218 L441 218 L431 281 Q260 302 88 281Z" fill="#202a25" stroke="#243b2b" strokeWidth="4"/>
+          <g fill="#fff1d9" stroke="#26392c" strokeWidth="2">{Array.from({length:12},(_,i)=><rect key={i} x={91+i*29} y="231" width="20" height="14" rx="3"/>)}{Array.from({length:11},(_,i)=><rect key={i} x={105+i*29} y="253" width="20" height="14" rx="3"/>)}{Array.from({length:10},(_,i)=><rect key={i} x={120+i*29} y="274" width="20" height="12" rx="3"/>)}</g>
+          <path d="M65 296 Q260 322 455 296 L470 315 Q260 341 50 315Z" fill="#dc7668" stroke="#243b2b" strokeWidth="4"/>
+        </svg>
+        <svg className="desk-frog" viewBox="0 0 150 150" role="img" aria-label="A green frog reading a blue book">
+          <path d="M18 142 Q6 83 31 55 Q42 40 56 43 Q73 22 92 43 Q130 48 132 94 L132 150Z" fill="#2d9a59" stroke="#173f2a" strokeWidth="4"/>
+          <circle cx="52" cy="48" r="19" fill="#2d9a59" stroke="#173f2a" strokeWidth="4"/><circle cx="98" cy="48" r="19" fill="#2d9a59" stroke="#173f2a" strokeWidth="4"/>
+          <circle cx="52" cy="48" r="10" fill="#fff8df"/><circle cx="98" cy="48" r="10" fill="#fff8df"/><circle cx="55" cy="48" r="4" fill="#172d2a"/><circle cx="101" cy="48" r="4" fill="#172d2a"/>
+          <path d="M37 89 Q78 66 119 88 L113 121 Q76 136 43 117Z" fill="#2457a4" stroke="#173f2a" strokeWidth="4"/><path d="M43 93 L107 87 M45 102 L110 96 M47 111 L111 105" stroke="#fff3d5" strokeWidth="4"/>
+        </svg>
+      </section>
+      <EntryCard>
+        <div aria-hidden="true" style={{position:'absolute',top:17,right:20,fontSize:23,color:'#d97965'}}>✳</div>
+        <div aria-hidden="true" style={{display:'flex',alignItems:'center',gap:8,marginBottom:16}}>
+          <span style={{display:'inline-grid',placeItems:'center',width:38,height:38,background:'#f4d44b',border:'2px solid #31583e',borderRadius:4,fontSize:22,transform:'rotate(-7deg)'}}>✎</span>
+          <span style={{font:'800 11px system-ui,sans-serif',letterSpacing:2,color:'#54704b'}}>MARGINALIA · EST. FOR READERS</span>
+        </div>
+        <p style={{margin:0,fontSize:12,letterSpacing:1.8,textTransform:'uppercase',color:'#b36c5b'}}>Your own little reading room</p>
+        <h1 className="marginalia-title" style={{margin:'14px 0 8px',fontSize:35,lineHeight:1.08,fontWeight:700}}>{heading} <span aria-hidden="true" style={{color:'#d97864'}}>♡</span></h1>
+        <p style={{margin:'0 0 23px',color:'#6d7460',font:'14px/1.6 system-ui,sans-serif'}}>{subtitle}</p>
+        <form onSubmit={(event) => void submit(event)}>
+          <label className="marginalia-label" htmlFor="marginalia-login-email" style={{display:'block',margin:'0 0 7px'}}>✳ Email address</label>
+          <input id="marginalia-login-email" className="marginalia-input" style={{...inputStyle,borderRadius:4,border:'1.5px solid #c8c8aa',background:'#fffdf5'}} type="email" autoComplete="email" required value={email} onChange={(event)=>setEmail(event.target.value)} placeholder="you@example.com"/>
+          {mode !== 'forgot' && <><label className="marginalia-label" htmlFor="marginalia-login-password" style={{display:'block',margin:'15px 0 7px'}}>♡ Password</label><input id="marginalia-login-password" className="marginalia-input" style={{...inputStyle,borderRadius:4,border:'1.5px solid #c8c8aa',background:'#fffdf5'}} type="password" autoComplete={mode==='signup'?'new-password':'current-password'} minLength={mode==='signup'?8:undefined} required value={password} onChange={(event)=>setPassword(event.target.value)}/></>}
+          {mode==='signup' && <><label htmlFor="marginalia-confirm-password" className="marginalia-label" style={{display:'block',margin:'15px 0 7px'}}>Confirm password</label><input id="marginalia-confirm-password" className="marginalia-input" style={{...inputStyle,borderRadius:4,border:'1.5px solid #c8c8aa',background:'#fffdf5'}} type="password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event)=>setConfirmation(event.target.value)}/></>}
+          <EntryButton disabled={busy}>{busy?'One moment…':mode==='signup'?'Create account':mode==='forgot'?'Send reset link':'Sign in'}</EntryButton>
+        </form>
+        {error && <EntryMessage error>{error}</EntryMessage>}
+        {error && !session && <button type="button" onClick={()=>setRetryCount((count)=>count+1)} style={{marginTop:12,border:'1px solid #9aa9ba',borderRadius:5,padding:'9px 13px',background:'#fffefa',color:'#314b6c',cursor:'pointer',font:'600 13px system-ui,sans-serif'}}>Try again</button>}
+        {message && <EntryMessage>{message}</EntryMessage>}
+        <div style={{display:'flex',flexWrap:'wrap',justifyContent:'space-between',gap:12,marginTop:19,font:'13px system-ui,sans-serif'}}>
+          {mode==='signin'?<><button type="button" className="marginalia-link" onClick={()=>changeMode('signup')}>Create an account ✿</button><button type="button" className="marginalia-link" onClick={()=>changeMode('forgot')}>Forgot password?</button></>:<button type="button" onClick={()=>changeMode('signin')} style={{border:0,padding:0,background:'none',color:'#2357a0',textDecoration:'underline',cursor:'pointer'}}>Back to sign in</button>}
+        </div>
+        <p style={{margin:'23px 0 0',paddingTop:15,borderTop:'1px solid #ddd7bd',color:'#78806d',font:'12px/1.6 system-ui,sans-serif'}}>A place for books, quotations & unfinished thoughts. Made with ink, imagination and a little love. ♡</p>
+      </EntryCard>
+    </div>
   </div>;
 }
