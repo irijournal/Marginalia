@@ -102,3 +102,10 @@
 .pick:has(.lexical-panel) { width: min(92vw, 520px); max-height: min(68vh, 600px); overflow-y: auto; overscroll-behavior: contain; }
 .pick-dock:has(.lexical-panel) { width: 100%; max-height: min(65vh, 580px); }
 .lexical-panel { gap: .55rem; }
+
+
+/* On phones, keep chapter navigation quiet: titles remain tappable, helper labels do not. */
+@media (max-width: 899px) {
+  .scroll-on small { display: none; }
+  .scroll-on { min-height: 48px; padding-block: .55rem; margin-bottom: calc(env(safe-area-inset-bottom) + 4.2rem); }
+}
