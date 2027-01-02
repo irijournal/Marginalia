@@ -118,3 +118,15 @@
   :root { --dock: 76px; }
   main { padding-bottom: 88px; }
 }
+
+
+/* Compact, no-scroll sign-in on phones and small screens. */
+.desk-layout { min-height: 100dvh; height: 100dvh; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; padding: max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom)); }
+.desk-layout > .desk-art { display: none !important; }
+.desk-layout > .marginalia-card { width: min(100%, 390px) !important; max-width: 390px !important; max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); overflow: auto; box-sizing: border-box; padding: 20px 20px 16px !important; transform: none !important; border-radius: 17px !important; }
+.desk-layout > .marginalia-card .marginalia-title { font-size: 29px !important; margin-top: 8px !important; }
+.desk-layout > .marginalia-card form { display: grid; gap: 2px; }
+.desk-layout > .marginalia-card input { min-height: 43px; padding-block: 9px !important; }
+.desk-layout > .marginalia-card form button[type=submit] { min-height: 43px; margin-top: 10px; padding: 9px 12px; }
+.desk-layout > .marginalia-card > p:last-child { margin-top: 12px !important; padding-top: 9px !important; }
+@media (max-height: 700px) { .desk-layout > .marginalia-card { padding: 14px 18px 12px !important; } .desk-layout > .marginalia-card > p:last-child { display:none; } .desk-layout > .marginalia-card > div[aria-hidden=true] { margin-bottom: 7px !important; } }
