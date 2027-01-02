@@ -82,8 +82,9 @@ export async function POST(req: NextRequest) {
       try {
         for (;;) {
           const { done, value } = await reader.read();
-          buffer += decoder.decode(value, { stream: !done });
+          buffer = (buffer + decoder.decode(value, { stream: !done })).replace(/\r\n/g, '\n');
           const events = buffer.split('\n\n'); buffer = events.pop() || '';
+          if (done && buffer.trim()) { events.push(buffer); buffer = ''; }
           for (const event of events) for (const row of event.split('\n')) {
             if (!row.startsWith('data:')) continue;
             const raw = row.slice(5).trim(); if (!raw || raw === '[DONE]') continue;
