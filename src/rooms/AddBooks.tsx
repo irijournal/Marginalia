@@ -10,9 +10,9 @@ import type { Block, Book, BookKind, Flow } from '../lib/types';
 import { Icon, type IconName } from '../ui/icons';
 import { Button, Choice, Field, Input, Motif, Select, Sheet, TextArea, cx, plural, say } from '../ui/kit';
 
-type Way = 'file' | 'link' | 'gutenberg' | 'sanskrit' | 'catalogue' | 'paste' | 'feed';
+type Way = 'file' | 'link' | 'gutenberg' | 'catalogue' | 'paste' | 'feed';
 const WAYS: { v: Way; t: string; d: string; icon: IconName }[] = [
-  { v: 'file', t: 'From this device', d: 'PDF, EPUB or text', icon: 'upload' }, { v: 'link', t: 'Paste a link', d: 'Articles, essays, poems', icon: 'link' }, { v: 'gutenberg', t: 'Free library', d: 'Project Gutenberg', icon: 'library' }, { v: 'sanskrit', t: 'Sanskrit library', d: 'Indic texts and editions', icon: 'library' },
+  { v: 'file', t: 'From this device', d: 'PDF, EPUB or text', icon: 'upload' }, { v: 'link', t: 'Paste a link', d: 'Articles, essays, poems', icon: 'link' }, { v: 'gutenberg', t: 'Free library', d: 'Project Gutenberg', icon: 'library' },
   { v: 'catalogue', t: 'Look up any book', d: 'Open Library records', icon: 'search' }, { v: 'paste', t: 'Paste text', d: 'Anything you copied', icon: 'edit' }, { v: 'feed', t: 'Reading list', d: 'An RSS or Atom feed', icon: 'list' },
 ];
 export function AddBooks({ onClose, start = 'file' }: { onClose: () => void; start?: Way }) {
@@ -20,7 +20,7 @@ export function AddBooks({ onClose, start = 'file' }: { onClose: () => void; sta
   return <Sheet title="Add books" wide onClose={onClose}>
     <div className="grid gap-x-8 gap-y-5 md:grid-cols-[13.5rem_1fr]">
       <nav aria-label="Ways to add" className="grid grid-cols-3 content-start gap-1 md:grid-cols-1">{WAYS.map((w) => <button key={w.v} type="button" aria-current={way === w.v ? 'true' : undefined} onClick={() => { setPasted(undefined); setWay(w.v); }} className={cx('flex min-h-12 flex-col items-center gap-1.5 rounded-[7px_10px_8px_11px] px-1.5 py-2 text-center text-[.95rem] leading-tight hover:bg-wash md:flex-row md:gap-2.5 md:px-2.5 md:py-1.5 md:text-left md:text-base', way === w.v && 'bg-(--glow)')}><Icon name={w.icon} size={22} /><span><b className="block">{w.t}</b><small className="hand hidden text-soft md:inline">{w.d}</small></span></button>)}</nav>
-      <div className="min-w-0">{way === 'file' ? <Files done={onClose} /> : way === 'link' ? <Links done={onClose} paste={(p) => { setPasted(p); setWay('paste'); }} /> : way === 'gutenberg' ? <Gutenberg /> : way === 'sanskrit' ? <SanskritLibrary /> : way === 'catalogue' ? <Catalogue /> : way === 'paste' ? <Paste done={onClose} from={pasted} /> : <Feeds />}</div>
+      <div className="min-w-0">{way === 'file' ? <Files done={onClose} /> : way === 'link' ? <Links done={onClose} paste={(p) => { setPasted(p); setWay('paste'); }} /> : way === 'gutenberg' ? <Gutenberg /> : way === 'catalogue' ? <Catalogue /> : way === 'paste' ? <Paste done={onClose} from={pasted} /> : <Feeds />}</div>
     </div>
   </Sheet>;
 }
@@ -112,22 +112,6 @@ function Gutenberg() {
     {items && <ul className="mt-4">{items.map((g) => { const have = books.find((b) => b.source.ref === String(g.id) && b.source.kind === 'gutenberg'); return <li key={g.id} className="flex items-start gap-3 border-b border-rule py-2.5"><span className="min-w-0 flex-1 leading-snug"><b className="block">{g.title}</b><span className="text-soft">{g.author}. {g.languages.join(', ')}{g.formatCheck ? ', formats checked when adding' : g.epub ? ', EPUB' : g.text ? ', plain text' : ''}</span></span>{have ? <Button small look="text" onClick={() => go({ room: 'read', id: have.id })}>Open</Button> : g.epub || g.text ? <Button small icon="plus" disabled={!!busy} onClick={() => void add(g)}>{busy === 'g' + g.id ? 'Fetching…' : 'Add'}</Button> : <span className="hand text-soft">No text file</span>}</li>; })}</ul>}
     {items && !items.length && <p className="py-5 text-soft">Nothing found. Try the author’s surname, or fewer words.</p>}{next && <Button className="mt-3" look="text" onClick={() => void find(next)}>Show more</Button>}
   </div>;
-}
-
-type SanskritEntry = { file: string; title: string; author: string; transcriber?: string; year?: string; rights: string; license: string; source: string; readable: boolean };
-function SanskritLibrary() {
- const [q,setQ]=useState(''),[items,setItems]=useState<SanskritEntry[]>(),[busy,setBusy]=useState<string>(),[err,setErr]=useState<string>(),books=useAll('books');
- const find=async()=>{setBusy('find');setErr(undefined);try{setItems((await api<{items:SanskritEntry[]}>('sanskrit?q='+encodeURIComponent(q.trim()))).items);}catch(e){setErr((e as Error).message);}setBusy(undefined);};
- const add=async(entry:SanskritEntry)=>{setBusy(entry.file);try{const result=await api<{title:string;author:string;transcriber?:string;rights:string;source:string;flow:Flow}>('sanskrit/file?file='+encodeURIComponent(entry.file));const book=await addBook({title:result.title,author:result.author,language:'Sanskrit',kind:'book',subjects:['Sanskrit literature','Primary text'],source:{kind:'sarit',ref:entry.file,url:result.source,site:'SARIT',note:result.transcriber?'Transcribed by '+result.transcriber+'.':undefined,rights:result.rights}},{flow:result.flow});arrived(book);}catch(e){say((e as Error).message,{kind:'warn'});}setBusy(undefined);};
- return <div>
-  <Lead>A growing collection of machine-readable Sanskrit and Prakrit editions. Search by title in Roman transliteration; open a text in your reader and explore its words in context.</Lead>
-  <form className="flex gap-2" onSubmit={e=>{e.preventDefault();if(q.trim().length>=2)void find();}}><Input data-autofocus type="search" aria-label="Search Sanskrit texts" placeholder="Try Aṣṭāvakra, Kālidāsa, Mahābhārata…" value={q} onChange={e=>setQ(e.target.value)}/><Button type="submit" look="solid" disabled={!!busy||q.trim().length<2}>{busy==='find'?'Searching…':'Search'}</Button></form>
-  {err&&<p className="mt-3 text-warn" role="alert">{err}</p>}
-  {items&&<ul className="mt-4">{items.map(entry=>{const have=books.find(b=>b.source.kind==='sarit'&&b.source.ref===entry.file);return <li key={entry.file} className="flex items-start gap-3 border-b border-rule py-3"><span className="min-w-0 flex-1 leading-snug"><b className="block">{entry.title}</b><span className="text-soft">{entry.author}{entry.transcriber?' · transcribed by '+entry.transcriber:''}{entry.year?', '+entry.year:''}</span><small className="hand block text-soft">{entry.readable?entry.license+' · SARIT':'Reuse terms unconfirmed · source only'}</small></span>{have?<Button small look="text" onClick={()=>go({room:'read',id:have.id})}>Open</Button>:entry.readable?<Button small icon="plus" disabled={!!busy} onClick={()=>void add(entry)}>{busy===entry.file?'Fetching…':'Add'}</Button>:<a className="link text-sm" href={'https://github.com/sarit/SARIT-corpus/blob/master/'+entry.file} target="_blank" rel="noopener noreferrer">Source</a>}</li>;})}</ul>}
-  {items&&!items.length&&<p className="py-5 text-soft">No matching title found. Try a shorter title or the author’s name.</p>}
-  <p className="mt-4 text-soft">Texts are imported only when the edition’s TEI header identifies a compatible Creative Commons licence. Other records remain links to their source.</p>
-  <p className="mt-2 text-soft">Collection: <a className="link" href="https://github.com/sarit/SARIT-corpus" target="_blank" rel="noopener noreferrer">SARIT Corpus</a>.</p>
- </div>;
 }
 
 type OL = { key: string; title: string; author: string; year?: string; publisher?: string; subjects: string[]; cover?: number; gutenberg?: string; access: 'public' | 'borrow' | 'none' };

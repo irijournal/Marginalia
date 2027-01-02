@@ -51,7 +51,7 @@ function About({ b }: { b: Book }) {
     <p className="text-[.95rem] text-soft">{provenance(b)}</p>
   </div>;
 }
-const provenance = (b: Book) => { const s = b.source, parts = { sample: 'Part of the starter shelf.', upload: `Added from ${s.file ?? 'a file'} on this device.`, gutenberg: 'From Project Gutenberg.', sarit: 'From the SARIT Sanskrit and Indic text corpus.', openlibrary: 'A catalogue record from Open Library. The text itself is not here.', link: `Saved from ${s.site ?? s.url ?? 'a link'}.`, paste: 'Pasted in by you.', feed: `From the feed ${s.site ?? ''}.`, friend: 'Recommended by a friend.' }[s.kind]; return [parts, s.note, s.rights && s.rights + '.', `Moved in ${when(b.at)}.`].filter(Boolean).join(' '); };
+const provenance = (b: Book) => { const s = b.source, parts = { sample: 'Part of the starter shelf.', upload: `Added from ${s.file ?? 'a file'} on this device.`, gutenberg: 'From Project Gutenberg.', openlibrary: 'A catalogue record from Open Library. The text itself is not here.', link: `Saved from ${s.site ?? s.url ?? 'a link'}.`, paste: 'Pasted in by you.', feed: `From the feed ${s.site ?? ''}.`, friend: 'Recommended by a friend.' }[s.kind]; return [parts, s.note, s.rights && s.rights + '.', `Moved in ${when(b.at)}.`].filter(Boolean).join(' '); };
 
 function Marks({ b, close }: { b: Book; close: () => void }) {
   const marks = useAll('marks').filter((m) => m.book === b.id), quotes = useAll('quotes').filter((q) => q.book === b.id);

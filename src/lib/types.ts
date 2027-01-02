@@ -22,7 +22,7 @@ export type Design = {
   plan?: Plan; crown?: Crown; window?: WindowKind; door?: DoorKind; props?: Prop[]; cover?: CoverLayout; w?: number; h?: number;
 };
 
-export type SourceKind = 'sample' | 'upload' | 'gutenberg' | 'sarit' | 'openlibrary' | 'link' | 'paste' | 'feed' | 'friend';
+export type SourceKind = 'sample' | 'upload' | 'gutenberg' | 'openlibrary' | 'link' | 'paste' | 'feed' | 'friend';
 export type BookFormat = 'text' | 'epub' | 'pdf' | 'web' | 'bookmark';
 export type BookKind = 'book' | 'article' | 'essay' | 'paper' | 'poem';
 export type Book = Rec & {
