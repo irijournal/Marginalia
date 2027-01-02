@@ -111,7 +111,7 @@ function Help() {
 /* ---------- private reading profile ---------- */
 function Marginalia() {
   const books = useAll('books'), marks = useAll('marks'), quotes = useAll('quotes'), boards = useAll('boards'), poems = useAll('poems'), sessions = useAll('sessions'), prefs = usePrefs(), status = useStatus();
-  const [name, setName] = useState(''), [username, setUsername] = useState(''), [bio, setBio] = useState(''), [saved, setSaved] = useState(false);
+  const [name, setName] = useState(''), [username, setUsername] = useState(''), [bio, setBio] = useState(''), [saved, setSaved] = useState(false), [saveError, setSaveError] = useState('');
   const [photo, setPhoto] = useState('');
   const completed = books.filter((b) => b.state === 'completed').length;
   const minutes = Math.round(sessions.reduce((n, x) => n + x.secs, 0) / 60);
@@ -123,7 +123,15 @@ function Marginalia() {
     try { const p = JSON.parse(localStorage.getItem('marginalia-profile') || '{}'); setName(p.name || ''); setUsername(p.username || ''); setBio(p.bio || ''); setPhoto(p.photo || ''); } catch {}
   }, []);
   const saveProfile = () => {
-    try { localStorage.setItem('marginalia-profile', JSON.stringify({ name, username, bio, photo })); setSaved(true); window.setTimeout(() => setSaved(false), 2200); } catch {}
+    setSaved(false);
+    setSaveError('');
+    try {
+      localStorage.setItem('marginalia-profile', JSON.stringify({ name: name.trim().slice(0, 80), username: username.trim().replace(/^@/, '').slice(0, 24), bio: bio.slice(0, 240), photo }));
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 2200);
+    } catch {
+      setSaveError('Your profile could not be saved in this browser. The storage space may be full; try a smaller portrait or remove site data you no longer need.');
+    }
   };
   const choosePhoto = (file?: File) => { if (!file) return; if (!file.type.startsWith('image/')) return; if (file.size > 2 * 1024 * 1024) { say('Choose an image smaller than 2 MB.', { kind: 'warn' }); return; } const reader = new FileReader(); reader.onload = () => setPhoto(String(reader.result || '')); reader.readAsDataURL(file); };
   return <Page title="Your Marginalia" wide>
@@ -146,6 +154,7 @@ function Marginalia() {
             <label>Username<Input value={username} onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0,24))} placeholder="your-reading-name" /></label>
             <label>A small biography<textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3} maxLength={240} placeholder="The things you read, collect, wonder about…" /></label>
             <div className="marginalia-save-row"><small>{bio.length}/240 characters</small><Button look="solid" onClick={saveProfile}>{saved ? 'Saved ✓' : 'Save profile'}</Button></div>
+            {saveError && <p role="alert" className="text-warn">{saveError}</p>}
           </div>
         </div>
         <p className="text-soft">Your profile details are stored in this browser. Your reading records continue to sync privately through your signed-in account.</p>
