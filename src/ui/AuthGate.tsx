@@ -13,25 +13,28 @@ const pageStyle = {
   display: 'grid',
   placeItems: 'center',
   padding: '28px 18px',
-  background: 'radial-gradient(ellipse at 15% 10%, #dce9f8 0, transparent 42%), radial-gradient(ellipse at 90% 90%, #f5e7d6 0, transparent 38%), #f7f4ed',
-  color: '#26344b',
+  position: 'relative' as const,
+  overflow: 'hidden' as const,
+  background: 'radial-gradient(circle at 12% 18%, #ffdce8 0 8%, transparent 24%), radial-gradient(circle at 88% 78%, #d8edff 0 9%, transparent 25%), radial-gradient(circle at 80% 10%, #fff0b8 0 7%, transparent 20%), repeating-linear-gradient(0deg, rgba(181,157,127,.07) 0 1px, transparent 1px 28px), #fffaf1',
+  color: '#4b4050',
   fontFamily: 'Georgia, "Times New Roman", serif',
 } as const;
 
 const inputStyle = {
   width: '100%',
   boxSizing: 'border-box' as const,
-  border: '1px solid #c9d1d9',
-  borderRadius: 9,
+  border: '2px solid #eadde0',
+  borderRadius: 13,
   background: '#fffefa',
-  color: '#243247',
-  padding: '13px 14px',
+  color: '#51465a',
+  padding: '14px 15px',
   font: '16px system-ui, sans-serif',
+  boxShadow: 'inset 0 2px 5px rgba(120,90,100,.04)',
   outlineOffset: 2,
 };
 
 function EntryCard({ children }: { children: ReactNode }) {
-  return <main style={{ width: '100%', maxWidth: 430, padding: '34px 30px 30px', border: '1px solid #d9d8d1', borderRadius: 18, background: 'rgba(255,254,250,.94)', boxShadow: '0 18px 60px rgba(48,59,76,.12)' }}>{children}</main>;
+  return <main className="marginalia-card" style={{ position: 'relative', width: '100%', maxWidth: 440, padding: '42px 34px 30px', border: '2px solid #e9d9d2', borderRadius: 25, background: '#fffdf8', boxShadow: '0 14px 0 #f1d9d7, 0 24px 60px rgba(100,75,90,.15)', transform: 'rotate(-.5deg)' }}>{children}</main>;
 }
 
 function EntryMessage({ children, error = false }: { children: ReactNode; error?: boolean }) {
@@ -39,7 +42,7 @@ function EntryMessage({ children, error = false }: { children: ReactNode; error?
 }
 
 function EntryButton({ children, disabled }: { children: ReactNode; disabled?: boolean }) {
-  return <button type="submit" disabled={disabled} style={{ width: '100%', marginTop: 8, border: 0, borderRadius: 9, padding: '13px 16px', background: disabled ? '#9eafc2' : '#314b6c', color: 'white', font: '600 15px system-ui, sans-serif', cursor: disabled ? 'wait' : 'pointer' }}>{children}</button>;
+  return <button type="submit" disabled={disabled} style={{ width: '100%', marginTop: 8, border: 0, borderRadius: 9, padding: '13px 16px', background: disabled ? '#c9c2ca' : 'linear-gradient(135deg, #ff8eaa, #f28b77)', color: 'white', font: '700 15px system-ui, sans-serif', letterSpacing: '.3px', cursor: disabled ? 'wait' : 'pointer', boxShadow: disabled ? 'none' : '0 5px 0 #df7182, 0 9px 18px rgba(223,113,130,.18)', transition: 'transform .15s ease, box-shadow .15s ease' }}>{children}</button>;
 }
 
 export function AuthGate() {
@@ -178,20 +181,39 @@ export function AuthGate() {
   const heading = mode === 'signup' ? 'Make yourself at home' : mode === 'forgot' ? 'Find your way back' : 'Come on in';
   const subtitle = mode === 'signup' ? 'Create your own private Marginalia account.' : mode === 'forgot' ? 'We will send a password-reset link to your email.' : 'Your books, notes and margins are waiting inside.';
   return <div style={pageStyle}>
+    <style>{`
+      .marginalia-card:before { content: ''; position: absolute; width: 112px; height: 27px; top: -13px; left: calc(50% - 56px); background: rgba(255,211,126,.72); transform: rotate(-2deg); border-left: 1px dashed rgba(185,135,74,.25); border-right: 1px dashed rgba(185,135,74,.25); }
+      .marginalia-sticker { position: absolute; z-index: 2; display: grid; place-items: center; border-radius: 16px; filter: drop-shadow(0 4px 2px rgba(90,70,80,.12)); user-select: none; pointer-events: none; }
+      .marginalia-title { font-family: 'Trebuchet MS', 'Comic Sans MS', cursive; color: #51445c; letter-spacing: -.8px; }
+      .marginalia-label { color: #6e6171; font: 700 13px system-ui, sans-serif; }
+      .marginalia-link { border: 0; padding: 0; background: none; color: #8c668c; text-decoration: underline; text-decoration-style: wavy; text-underline-offset: 3px; cursor: pointer; font: 600 13px system-ui, sans-serif; }
+      .marginalia-input:focus { outline: 3px solid #f8d3df; border-color: #e995ad; }
+      @media (max-width: 520px) { .marginalia-card { padding: 36px 23px 25px !important; } .marginalia-sticker { transform: scale(.82); } }
+    `}</style>
+    <div aria-hidden="true" className="marginalia-sticker" style={{ top: '8%', left: 'max(5%, calc(50% - 330px))', fontSize: 42, transform: 'rotate(-13deg)' }}>🌼</div>
+    <div aria-hidden="true" className="marginalia-sticker" style={{ top: '13%', right: 'max(5%, calc(50% - 340px))', fontSize: 39, transform: 'rotate(12deg)' }}>🖍️</div>
+    <div aria-hidden="true" className="marginalia-sticker" style={{ bottom: '12%', left: 'max(6%, calc(50% - 350px))', fontSize: 38, transform: 'rotate(10deg)' }}>📚</div>
+    <div aria-hidden="true" className="marginalia-sticker" style={{ bottom: '10%', right: 'max(6%, calc(50% - 340px))', fontSize: 39, transform: 'rotate(-12deg)' }}>🍓</div>
     <EntryCard>
-      <p style={{ margin: 0, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase', color: '#536b86' }}>Marginalia · A reading world</p>
-      <h1 style={{ margin: '18px 0 8px', fontSize: 35, lineHeight: 1.12, fontWeight: 500 }}>{heading}</h1>
+      <div aria-hidden="true" style={{ position: 'absolute', top: 19, right: 22, fontSize: 25, transform: 'rotate(12deg)' }}>✦</div>
+      <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
+        <span style={{ display: 'inline-grid', placeItems: 'center', width: 38, height: 38, borderRadius: 13, background: '#fce2e8', fontSize: 22, transform: 'rotate(-8deg)' }}>📖</span>
+        <span style={{ font: '700 12px system-ui, sans-serif', letterSpacing: 2, textTransform: 'uppercase', color: '#a47b91' }}>A tiny reading nook</span>
+        <span style={{ color: '#efad68', fontSize: 17 }}>✿</span>
+      </div>
+      <p style={{ margin: 0, fontSize: 13, letterSpacing: 1.7, textTransform: 'uppercase', color: '#a47b91' }}>Marginalia · A reading world</p>
+      <h1 className="marginalia-title" style={{ margin: '15px 0 9px', fontSize: 37, lineHeight: 1.13, fontWeight: 700 }}>{heading} <span aria-hidden="true" style={{ display: 'inline-block', fontSize: 25, color: '#f3a6b7', transform: 'rotate(12deg)' }}>♡</span></h1>
       <p style={{ margin: '0 0 25px', color: '#667386', font: '14px/1.6 system-ui, sans-serif' }}>{subtitle}</p>
       <form onSubmit={(event) => void submit(event)}>
-        <label htmlFor="marginalia-login-email" style={{ display: 'block', margin: '0 0 7px', font: '600 13px system-ui, sans-serif' }}>Email address</label>
-        <input id="marginalia-login-email" style={inputStyle} type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
+        <label className="marginalia-label" htmlFor="marginalia-login-email" style={{ display: 'block', margin: '0 0 7px' }}>✿ Email address</label>
+        <input id="marginalia-login-email" className="marginalia-input" style={inputStyle} type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
         {mode !== 'forgot' && <>
-          <label htmlFor="marginalia-login-password" style={{ display: 'block', margin: '16px 0 7px', font: '600 13px system-ui, sans-serif' }}>Password</label>
-          <input id="marginalia-login-password" style={inputStyle} type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} />
+          <label className="marginalia-label" htmlFor="marginalia-login-password" style={{ display: 'block', margin: '16px 0 7px' }}>♡ Password</label>
+          <input id="marginalia-login-password" className="marginalia-input" style={inputStyle} type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} />
         </>}
         {mode === 'signup' && <>
           <label htmlFor="marginalia-confirm-password" style={{ display: 'block', margin: '16px 0 7px', font: '600 13px system-ui, sans-serif' }}>Confirm password</label>
-          <input id="marginalia-confirm-password" style={inputStyle} type="password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+          <input id="marginalia-confirm-password" className="marginalia-input" style={inputStyle} type="password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
         </>}
         <EntryButton disabled={busy}>{busy ? 'One moment…' : mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : 'Sign in'}</EntryButton>
       </form>
@@ -200,11 +222,11 @@ export function AuthGate() {
       {message && <EntryMessage>{message}</EntryMessage>}
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, marginTop: 20, font: '13px system-ui, sans-serif' }}>
         {mode === 'signin' ? <>
-          <button type="button" onClick={() => changeMode('signup')} style={{ border: 0, padding: 0, background: 'none', color: '#314b6c', textDecoration: 'underline', cursor: 'pointer' }}>Create an account</button>
-          <button type="button" onClick={() => changeMode('forgot')} style={{ border: 0, padding: 0, background: 'none', color: '#314b6c', textDecoration: 'underline', cursor: 'pointer' }}>Forgot password?</button>
+          <button type="button" className="marginalia-link" onClick={() => changeMode('signup')}>Create an account ✿</button>
+          <button type="button" className="marginalia-link" onClick={() => changeMode('forgot')}>Forgot password?</button>
         </> : <button type="button" onClick={() => changeMode('signin')} style={{ border: 0, padding: 0, background: 'none', color: '#314b6c', textDecoration: 'underline', cursor: 'pointer' }}>Back to sign in</button>}
       </div>
-      <p style={{ margin: '26px 0 0', paddingTop: 17, borderTop: '1px solid #e4e2da', color: '#7a8491', font: '12px/1.6 system-ui, sans-serif' }}>A quiet place for books, quotations and unfinished thoughts. Your account keeps your reading records private.</p>
+      <p style={{ margin: '26px 0 0', paddingTop: 17, borderTop: '1px solid #e4e2da', color: '#7a8491', font: '12px/1.6 system-ui, sans-serif' }}>A little corner for books, quotations & unfinished thoughts. Made with a little love and a lot of crayons. ♡</p>
     </EntryCard>
   </div>;
 }
