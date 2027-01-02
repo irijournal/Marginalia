@@ -97,3 +97,8 @@
   .ribbon { position: absolute; z-index: 3; top: 0; right: clamp(14px, 5vw, 68px); pointer-events: none; animation: ribbon .22s cubic-bezier(.3,.9,.3,1); } .ribbon svg { display: block; height: clamp(54px, 9vh, 84px); width: auto; } .ribbon .motif { position: absolute; left: 50%; bottom: -30px; translate: -50% 0; } .ribbon.has-charm > svg { height: 40px; } @keyframes ribbon { from { translate: 0 -70px; } } .is-writing .ribbon { opacity: .5; }
   .pal { position: absolute; z-index: 3; bottom: calc(env(safe-area-inset-bottom) + 2px); pointer-events: none; line-height: 0; transition: left .5s ease; } .pal-l { left: 8px; } .pal-r { right: 8px; } .pal-mid { left: calc(50% + 46px); } .pal-flit { right: 9vw; bottom: 26px; animation: flit 2.6s ease-out both; } @keyframes flit { from { translate: 44px 26px; opacity: 0; } 18% { opacity: 1; } 70% { translate: 0 0; opacity: 1; } to { translate: -16px -22px; opacity: 0; } }
 }
+
+/* The in-reader dictionary stays within the reading surface on narrow screens. */
+.pick:has(.lexical-panel) { width: min(92vw, 520px); max-height: min(68vh, 600px); overflow-y: auto; overscroll-behavior: contain; }
+.pick-dock:has(.lexical-panel) { width: 100%; max-height: min(65vh, 580px); }
+.lexical-panel { gap: .55rem; }
