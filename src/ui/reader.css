@@ -102,3 +102,17 @@
 .pick:has(.lexical-panel) { width: min(92vw, 520px); max-height: min(68vh, 600px); overflow-y: auto; overscroll-behavior: contain; }
 .pick-dock:has(.lexical-panel) { width: 100%; max-height: min(65vh, 580px); }
 .lexical-panel { gap: .55rem; }
+
+
+/* Make the live text-selection range unmistakable on touch screens. */
+.textLayer ::selection { background: rgba(255, 205, 58, .78) !important; color: transparent !important; text-shadow: 0 0 0 rgba(38, 39, 35, .28); }
+.textLayer span { -webkit-user-select: text; user-select: text; }
+.textLayer { -webkit-touch-callout: default; }
+
+/* Reader controls and bottom dock must retain their dimensions while content scrolls. */
+.reader .bar-foot, .reader .tray, .reader .listen, .reader .pick-dock {
+  flex: 0 0 auto; box-sizing: border-box; max-height: none; min-height: 0;
+}
+.reader .bar-foot { height: auto; min-height: calc(68px + env(safe-area-inset-bottom)); }
+.reader .bar-acts { align-items: center; min-height: 52px; }
+.reader .bar-acts button { flex: 0 1 auto; height: 52px; box-sizing: border-box; }
