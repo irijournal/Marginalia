@@ -11,13 +11,14 @@ import { Button, Choice, Field, IconButton, Sheet, Slider, TagInput, TextArea, c
 import { openFig } from '../ui/figstate';
 import { Swatches, setInk } from '../ink/Tray';
 import { addNote, addRange, keepQuote, markColor, type Desk, type Picked } from './desk';
+import { LexicalPanel } from './LexicalPanel';
 
 export const STYLES: { v: RangeStyle; t: string; icon: IconName }[] = [{ v: 'highlight', t: 'Highlight', icon: 'highlighter' }, { v: 'underline', t: 'Underline', icon: 'underline' }, { v: 'wavy', t: 'Wavy line', icon: 'wavy' }, { v: 'circle', t: 'Ring', icon: 'circle' }, { v: 'bracket', t: 'Bracket', icon: 'bracket' }, { v: 'strike', t: 'Cross out', icon: 'strike' }];
 const letGo = () => getSelection()?.removeAllRanges();
 
 /** What can be done with the words just chosen. On a phone it waits by the thumb; on a desk it stands beside the words. */
 export function Pick({ d, p, stage, listen }: { d: Desk; p: Picked; stage: RefObject<HTMLDivElement | null>; listen?: () => void }) {
-  const phone = useMedia('(max-width: 759px)'), prefs = usePrefs(), [more, setMore] = useState(false), box = useRef<HTMLDivElement>(null), [at, setAt] = useState<CSSProperties>({ visibility: 'hidden' }), mark = p.mark ? get('marks', p.mark) : undefined;
+  const phone = useMedia('(max-width: 759px)'), prefs = usePrefs(), [more, setMore] = useState(false), [explore, setExplore] = useState(false), box = useRef<HTMLDivElement>(null), [at, setAt] = useState<CSSProperties>({ visibility: 'hidden' }), mark = p.mark ? get('marks', p.mark) : undefined;
   useLayoutEffect(() => {
     const s = stage.current?.getBoundingClientRect(), paper = stage.current?.querySelector('.sheet-paper')?.getBoundingClientRect(), b = box.current?.getBoundingClientRect(); if (!s || !paper || !b) return;
     const top = paper.top + p.box.y, bottom = top + p.box.h, mid = paper.left + p.box.x + p.box.w / 2; if (phone) { setAt(bottom > innerHeight - b.height - 24 && top > b.height + 40 ? { top: 0, bottom: 'auto' } : {}); return; }
@@ -31,7 +32,7 @@ export function Pick({ d, p, stage, listen }: { d: Desk; p: Picked; stage: RefOb
   const quote = () => { const q = keepQuote(d.book, { ...p, meaning: mark?.meaning }); done(); say('Kept in your commonplace book.', { act: { t: 'Undo', go: () => drop('quotes', q.id) } }); };
   const copy = async (whole: boolean) => { const q = { text: p.text, title: d.book.title, author: d.book.author, book: d.book.id, where: p.where } as Parameters<typeof citeShort>[0]; const ok = await copyText(whole ? `“${p.text}” ${citeShort(q).replace(/\*/g, '')}` : p.text); done(); say(ok ? 'Copied.' : 'Copying was not allowed here.'); };
   const chosen = mark ? prefs.meanings.find((m) => m.key === mark.meaning)?.name ?? (mark.color ? 'Your own colour' : 'Marked') : '';
-  return <div ref={box} className={cx('pick', phone && 'pick-dock')} style={at} role="toolbar" aria-label={mark ? 'Change this mark' : 'Mark these words'} onMouseDown={(e) => e.preventDefault()}>
+  return <div ref={box} className={cx('pick', phone && 'pick-dock')} style={at} role="toolbar" aria-label={mark ? 'Change this mark' : 'Mark these words'} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input,select,textarea')) e.preventDefault(); }}>
     <div className="pick-row">{prefs.meanings.map((m) => <button key={m.key} type="button" className={cx('dot', mark?.meaning === m.key && 'on')} style={{ '--c': m.color } as CSSProperties} aria-label={m.name} data-tip={m.name} data-side="top" aria-pressed={mark ? mark.meaning === m.key : undefined} onClick={() => ink(mark?.style ?? prefs.ink.mark, m.key)}><i /></button>)}</div>
     {(chosen || p.mark) && <p className="pick-name hand">{chosen}</p>}
     <div className="pick-row pick-acts">
@@ -39,8 +40,10 @@ export function Pick({ d, p, stage, listen }: { d: Desk; p: Picked; stage: RefOb
       <button type="button" onClick={() => { letGo(); d.setNoting(mark ?? { fresh: p }); d.pick(null); }}><Icon name="note" size={21} />{mark?.note ? 'Edit note' : 'Note'}</button>
       <button type="button" onClick={() => void copy(false)}><Icon name="copy" size={21} />Copy</button>
       {mark && <button type="button" onClick={() => { d.hist.run([mark.id], () => drop('marks', mark.id)); done(); }}><Icon name="trash" size={21} />Rub out</button>}
-      <button type="button" aria-expanded={more} onClick={() => setMore(!more)}><Icon name={more ? 'down' : 'dots'} size={21} />More</button>
+      <button type="button" aria-expanded={explore} onClick={() => { setExplore(!explore); setMore(false); }}><Icon name="search" size={21} />Explore</button>
+      <button type="button" aria-expanded={more} onClick={() => { setMore(!more); setExplore(false); }}><Icon name={more ? 'down' : 'dots'} size={21} />More</button>
     </div>
+    {explore && <LexicalPanel key={p.text} context={[p.before, p.text, p.after].filter(Boolean).join(' ')} initial={p.text.trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').slice(0, 64)} />}
     {more && <div className="pick-more"><Choice icons small label="Kind of mark" value={mark?.style ?? prefs.ink.mark} options={STYLES} onChange={(v) => ink(v, mark ? mark.meaning : (prefs.ink.meaning as Meaning), mark?.color)} />
       <div className="pick-links"><button type="button" onClick={() => void copy(true)}>Copy with its source</button>{listen && <button type="button" onClick={() => { done(); listen(); }}>Read aloud from here</button>}<button type="button" onClick={() => { plant(d, p); done(); }}>Plant in an idea board</button>{prefs.fig.on && <button type="button" onClick={() => { openFig({ book: d.book.id, passage: p.text, where: p.where, pos: p.a as Pos }); done(); }}>Ask Fig about this</button>}</div></div>}
   </div>;

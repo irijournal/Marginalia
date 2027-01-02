@@ -98,9 +98,7 @@
   .pal { position: absolute; z-index: 3; bottom: calc(env(safe-area-inset-bottom) + 2px); pointer-events: none; line-height: 0; transition: left .5s ease; } .pal-l { left: 8px; } .pal-r { right: 8px; } .pal-mid { left: calc(50% + 46px); } .pal-flit { right: 9vw; bottom: 26px; animation: flit 2.6s ease-out both; } @keyframes flit { from { translate: 44px 26px; opacity: 0; } 18% { opacity: 1; } 70% { translate: 0 0; opacity: 1; } to { translate: -16px -22px; opacity: 0; } }
 }
 
-
-/* Keep chapter navigation quiet on phones; the controls remain tappable. */
-@media (max-width: 899px) {
-  .scroll-on small { display: none; }
-  .scroll-on { min-height: 48px; padding-block: .55rem; margin-bottom: calc(env(safe-area-inset-bottom) + 4.2rem); }
-}
+/* The in-reader dictionary stays within the reading surface on narrow screens. */
+.pick:has(.lexical-panel) { width: min(92vw, 520px); max-height: min(68vh, 600px); overflow-y: auto; overscroll-behavior: contain; }
+.pick-dock:has(.lexical-panel) { width: 100%; max-height: min(65vh, 580px); }
+.lexical-panel { gap: .55rem; }

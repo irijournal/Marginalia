@@ -43,8 +43,24 @@ export async function POST(req: NextRequest) {
     });
   } catch { return error('Fig could not reach Gemini. Try again.', 502, 'fig_unavailable'); }
   if (!upstream.ok) {
-    const status = upstream.status; await upstream.body?.cancel();
-    return error(status === 429 ? 'Gemini is rate-limiting requests. Try again shortly.' : 'Gemini could not answer this request. Check the API key and model access in Google AI Studio.', status === 429 ? 429 : 502, status === 429 ? 'rate_limited' : 'fig_provider_error');
+    const status = upstream.status;
+    const provider = await upstream.json().catch(() => null) as { error?: { code?: number; status?: string; message?: string } } | null;
+    const providerCode = provider?.error?.status || String(provider?.error?.code || status);
+    const providerMessage = String(provider?.error?.message || 'No error details returned.')
+      .replace(/AIza[0-9A-Za-z_-]{20,}/g, '[redacted]')
+      .replace(/Bearer\\s+\\S+/gi, 'Bearer [redacted]')
+      .slice(0, 500);
+    console.error('[Fig] Gemini request failed', { httpStatus: status, providerCode, providerMessage, model: 'gemini-3.8-flash', way: input.way });
+    const hint = status === 401 || status === 403
+      ? 'Gemini rejected the API key or its permissions.'
+      : status === 404
+        ? 'Gemini could not find or enable this model for the project.'
+        : status === 429
+          ? 'Gemini quota or rate limit reached.'
+          : status === 400
+            ? 'Gemini rejected the request format or generation settings.'
+            : 'Gemini provider request failed.';
+    return error(`${hint} (HTTP ${status}, ${providerCode}): ${providerMessage}`, status === 429 ? 429 : 502, status === 429 ? 'rate_limited' : 'fig_provider_error');
   }
 
   if (isMap) {
@@ -82,8 +98,9 @@ export async function POST(req: NextRequest) {
       try {
         for (;;) {
           const { done, value } = await reader.read();
-          buffer += decoder.decode(value, { stream: !done });
+          buffer = (buffer + decoder.decode(value, { stream: !done })).replace(/\r\n/g, '\n');
           const events = buffer.split('\n\n'); buffer = events.pop() || '';
+          if (done && buffer.trim()) { events.push(buffer); buffer = ''; }
           for (const event of events) for (const row of event.split('\n')) {
             if (!row.startsWith('data:')) continue;
             const raw = row.slice(5).trim(); if (!raw || raw === '[DONE]') continue;

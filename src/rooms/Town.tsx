@@ -94,7 +94,7 @@ function Greeting({ book, empty }: { book?: Book; empty: boolean }) {
 const Sky = memo(function Sky({ theme, w, h }: { theme: Theme; w: number; h: number; style?: string }) {
   const cv = useRef<HTMLCanvasElement>(null), pal = theme.art, W = Math.min(1700, w), Hh = h * (W / w);
   useEffect(() => { if (cv.current && w > 10) paintSky(cv.current, pal, W, Hh, 'sky' + theme.seed.id); }, [pal, W, Hh, theme.seed.id, w]);
-  const air = useMemo(() => { const small = w < 700, o = orb(pal), cs = small ? [[0.02, 0.315, 165, 'c5'], [0.66, 0.335, 135, 'c2']] : [[0.4, 0.09, 250, 'c1'], [0.68, 0.2, 330, 'c5'], [0.03, 0.4, 210, 'c2'], [0.88, 0.06, 230, 'c9']]; return { o, cs: cs.map(([x, y, s, seed]) => ({ x: +x, y: +y, c: cloud(pal, String(seed), +s) })), small }; }, [pal, w]);
+  const air = useMemo(() => { const small = w < 700, o = orb(pal), cs = small ? [[0.02, 0.49, 165, 'c5'], [0.68, 0.56, 135, 'c2']] : [[0.4, 0.09, 250, 'c1'], [0.68, 0.2, 330, 'c5'], [0.03, 0.4, 210, 'c2'], [0.88, 0.06, 230, 'c9']]; return { o, cs: cs.map(([x, y, s, seed]) => ({ x: +x, y: +y, c: cloud(pal, String(seed), +s) })), small }; }, [pal, w]);
   const line = pal.skyStyle === 'paper' || theme.seed.art === 'line';
   return <><canvas ref={cv} className="town-sky" aria-hidden /><div className="town-air" aria-hidden>
     <svg width={air.small ? 110 : 160} height={air.small ? 110 : 160} viewBox="0 0 160 160" style={{ left: air.small ? '69%' : '58%', top: air.small ? '24.5%' : '7%' }} dangerouslySetInnerHTML={{ __html: air.o.svg }} />
