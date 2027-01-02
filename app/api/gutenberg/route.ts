@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { error, fetchWithTimeout, json } from '@/lib/server/http';
+import { error } from '@/lib/server/http';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 15;
 export async function GET(req: NextRequest) {
