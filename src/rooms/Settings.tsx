@@ -13,11 +13,13 @@ import { Button, Choice, Field, IconButton, Input, Page, Select, Sheet, Slider, 
 import { Account } from '../ui/Account';
 
 const PARTS: { v: string; t: string; d: string; icon: IconName }[] = [
+  { v: 'marginalia', t: 'Your Marginalia', d: 'Profile, bookshelf and reading life', icon: 'person' },
   { v: 'look', t: 'Themes and look', d: 'Colours, letters, illustration', icon: 'drop' }, { v: 'town', t: 'The town', d: 'What the street shows', icon: 'town' }, { v: 'reading', t: 'Reading', d: 'Pages, paper, voice', icon: 'read' }, { v: 'marks', t: 'Marks and citations', d: 'What your colours mean', icon: 'highlighter' },
   { v: 'help', t: 'Gentle help', d: 'Fig, sessions, reminders', icon: 'thought' }, { v: 'account', t: 'Account and connections', d: 'Sync, calendar, links', icon: 'lock' }, { v: 'data', t: 'Your data', d: 'Backup, samples, starting over', icon: 'layers' },
 ];
 export default function Settings({ id }: { id?: string }) {
   const wide = useMedia('(min-width: 900px)'), part = PARTS.find((p) => p.v === id) ?? (wide ? PARTS[0] : undefined);
+  if (id === 'marginalia') return <Marginalia />;
   if (!part) return <Page title="Settings"><div className="grid gap-6"><Now /><ul className="parts">{PARTS.map((p) => <li key={p.v}><a href={href({ room: 'settings', id: p.v })} onClick={(e) => { e.preventDefault(); go({ room: 'settings', id: p.v }); }}><Icon name={p.icon} size={24} /><span><b>{p.t}</b><small>{p.d}</small></span><Icon name="next" size={17} /></a></li>)}</ul></div></Page>;
   const Part = { look: Look, town: TownPart, reading: ReadingPart, marks: Marks, help: Help, account: AccountPart, data: Data }[part.v]!;
   const list = wide ? <ul className="margin-list" aria-label="Settings">{PARTS.map((p) => <li key={p.v}><a href={href({ room: 'settings', id: p.v })} aria-current={p.v === part.v ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go({ room: 'settings', id: p.v }, !!id); }}>{p.t}</a></li>)}</ul> : undefined;
@@ -103,6 +105,71 @@ function Help() {
     <Part t="Coming back"><Toggle label="Remind me where I was" hint="If you wander off in the middle of a chapter, one quiet line tells you what you were reading when you return." on={f.back === 'gentle'} onChange={(on) => set({ back: on ? 'gentle' : 'never' })} /><Toggle label="Offer a small memory question at the end" hint="One question about what you marked. You can always say no." on={f.recall} onChange={(recall) => set({ recall })} /></Part>
     <Part t="Short sessions"><Slider label="Usual length" min={2} max={60} step={1} value={p.session.mins} onChange={(mins) => setPrefs((q) => ({ session: { ...q.session, mins } }))} show={(v) => plural(v, 'minute')} /><Toggle label="A soft chime when the candle is out" on={p.session.chime} onChange={(chime) => setPrefs((q) => ({ session: { ...q.session, chime } }))} /></Part>
     <Part t="Bookworm’s Club"><Toggle label="Cards, stamps and acorns" hint="They can only be found, never lost. There are no streaks." on={p.club.on} onChange={(on) => setPrefs((q) => ({ club: { ...q.club, on } }))} />{p.club.on && <Toggle label="Small quests" hint="A few optional ideas for odd moods." on={p.club.quests} onChange={(quests) => setPrefs((q) => ({ club: { ...q.club, quests } }))} />}</Part></>;
+}
+
+
+/* ---------- private reading profile ---------- */
+function Marginalia() {
+  const books = useAll('books'), marks = useAll('marks'), quotes = useAll('quotes'), boards = useAll('boards'), poems = useAll('poems'), sessions = useAll('sessions'), prefs = usePrefs(), status = useStatus();
+  const [name, setName] = useState(''), [username, setUsername] = useState(''), [bio, setBio] = useState(''), [saved, setSaved] = useState(false);
+  const [photo, setPhoto] = useState('');
+  const completed = books.filter((b) => b.state === 'completed').length;
+  const minutes = Math.round(sessions.reduce((n, x) => n + x.secs, 0) / 60);
+  const favAuthors = [...new Set(books.filter((b) => b.fav).map((b) => b.author).filter(Boolean))].slice(0, 4);
+  const themes = [...new Set(books.flatMap((b) => b.tags || []).filter(Boolean))].slice(0, 6);
+  const year = new Date().getFullYear();
+  const yearSessions = sessions.filter((x) => new Date(x.start).getFullYear() === year);
+  useEffect(() => {
+    try { const p = JSON.parse(localStorage.getItem('marginalia-profile') || '{}'); setName(p.name || ''); setUsername(p.username || ''); setBio(p.bio || ''); setPhoto(p.photo || ''); } catch {}
+  }, []);
+  const saveProfile = () => {
+    try { localStorage.setItem('marginalia-profile', JSON.stringify({ name, username, bio, photo })); setSaved(true); window.setTimeout(() => setSaved(false), 2200); } catch {}
+  };
+  const choosePhoto = (file?: File) => { if (!file) return; if (!file.type.startsWith('image/')) return; if (file.size > 2 * 1024 * 1024) { say('Choose an image smaller than 2 MB.', { kind: 'warn' }); return; } const reader = new FileReader(); reader.onload = () => setPhoto(String(reader.result || '')); reader.readAsDataURL(file); };
+  return <Page title="Your Marginalia" wide>
+    <div className="marginalia-profile">
+      <header className="marginalia-cover">
+        <div className="marginalia-cover-copy"><span className="eyebrow">A little place of your own</span><h1>Your Marginalia</h1><p>A shelf for the books you keep, the things you notice, and the thoughts that follow you home.</p></div>
+        <div className="marginalia-stamp" aria-hidden="true">✳</div>
+      </header>
+      <section className="marginalia-person setting">
+        <div className="marginalia-avatar">{photo ? <img src={photo} alt="Your profile" /> : <span>{(name || status.account || 'M').trim().slice(0,1).toUpperCase()}</span>}</div>
+        <div className="marginalia-person-copy"><span className="eyebrow">Your reading identity</span><h2>{name || 'A reader, still becoming'}</h2><p>{username ? '@' + username.replace(/^@/, '') : 'Give this little corner a name.'}</p></div>
+        <span className={'marginalia-sync ' + (status.cloud === 'ready' ? 'is-ready' : '')}>{status.cloud === 'ready' ? 'Private cloud · synced' : 'On this device'}</span>
+      </section>
+      <section className="marginalia-panel setting">
+        <div className="marginalia-section-head"><div><span className="eyebrow">The person behind the pages</span><h2>Make yourself at home</h2></div></div>
+        <div className="marginalia-edit-grid">
+          <label className="marginalia-photo-pick">{photo ? <img src={photo} alt="Selected profile" /> : <span>＋</span>}<input type="file" accept="image/*" onChange={(e) => choosePhoto(e.target.files?.[0])} /><small>Add a portrait</small></label>
+          <div className="marginalia-fields">
+            <label>Name<Input value={name} onChange={(e) => setName(e.target.value)} placeholder="What shall we call you?" /></label>
+            <label>Username<Input value={username} onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0,24))} placeholder="your-reading-name" /></label>
+            <label>A small biography<textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3} maxLength={240} placeholder="The things you read, collect, wonder about…" /></label>
+            <div className="marginalia-save-row"><small>{bio.length}/240 characters</small><Button look="solid" onClick={saveProfile}>{saved ? 'Saved ✓' : 'Save profile'}</Button></div>
+          </div>
+        </div>
+        <p className="text-soft">Your profile details are stored in this browser. Your reading records continue to sync privately through your signed-in account.</p>
+      </section>
+      <section className="marginalia-stats" aria-label="Your reading at a glance">
+        <article><strong>{books.length}</strong><span>Books on your shelf</span></article><article><strong>{completed}</strong><span>Books finished</span></article><article><strong>{marks.length + quotes.length}</strong><span>Marks & quotations</span></article><article><strong>{Math.floor(minutes / 60)}h {minutes % 60}m</strong><span>Time in your pages</span></article>
+      </section>
+      <section className="marginalia-panel setting">
+        <div className="marginalia-section-head"><div><span className="eyebrow">The living bookshelf</span><h2>Your books</h2></div><a href={href({ room: 'library' })} onClick={(e) => { e.preventDefault(); go({ room: 'library' }); }}>Open library ↗</a></div>
+        {books.length ? <div className="marginalia-books">{[...books].sort((a,b) => (b.openedAt || b.up) - (a.openedAt || a.up)).slice(0,5).map((b) => <article className="marginalia-book" key={b.id}><div className="marginalia-book-cover" style={{ background: b.design?.wall ? `var(--${b.design.wall}, var(--glow))` : 'var(--glow)' }}><span>{b.title.slice(0,1)}</span></div><b>{b.title}</b><small>{b.author || 'Unknown author'}</small><span className="marginalia-book-state">{b.state === 'completed' ? 'Finished' : b.state === 'reading' ? 'Reading now' : 'On your shelf'}</span></article>)}</div> : <p className="text-soft">Your next book has a place waiting here.</p>}
+      </section>
+      <div className="marginalia-two">
+        <section className="marginalia-panel setting"><span className="eyebrow">Collected in the margins</span><h2>Marks & quotations</h2><div className="marginalia-count-row"><b>{marks.length}</b><span>Highlights and annotations</span></div><div className="marginalia-count-row"><b>{quotes.length}</b><span>Quotations kept</span></div><div className="marginalia-count-row"><b>{poems.length}</b><span>Poems and fragments</span></div><a href={href({ room: 'collected' })} onClick={(e) => { e.preventDefault(); go({ room: 'collected' }); }}>Visit your commonplace book ↗</a></section>
+        <section className="marginalia-panel setting"><span className="eyebrow">Ideas in progress</span><h2>Research & idea boards</h2><div className="marginalia-count-row"><b>{boards.length}</b><span>Boards made by you</span></div><p className="text-soft">A place for arguments, questions, connections and half-formed thoughts.</p><a href={href({ room: 'ideas' })} onClick={(e) => { e.preventDefault(); go({ room: 'ideas' }); }}>Open your boards ↗</a></section>
+      </div>
+      <section className="marginalia-panel setting">
+        <div className="marginalia-section-head"><div><span className="eyebrow">A year between covers</span><h2>{year}, so far</h2></div><a href={href({ room: 'observatory' })} onClick={(e) => { e.preventDefault(); go({ room: 'observatory' }); }}>Reading observatory ↗</a></div>
+        <p className="marginalia-year-note">{yearSessions.length ? `You have kept ${yearSessions.length} reading sessions this year. Every quiet return counts.` : 'A new year is a blank page. Your archive will begin with the next reading session.'}</p>
+        <div className="marginalia-tags"><span>{prefs.mode} appearance</span>{favAuthors.map((a) => <span key={a}>♡ {a}</span>)}{themes.map((t) => <span key={t}>{t}</span>)}</div>
+      </section>
+      <section className="marginalia-panel setting"><span className="eyebrow">Your private reading world</span><h2>Preferences & your data</h2><p>Personalise the paper, type and reading room in Settings. Download a full backup or export your notes in Your data. You can sign out from Account and connections.</p><div className="marginalia-actions"><Button look="line" onClick={() => go({ room: 'settings', id: 'look' })}>Appearance & preferences</Button><Button look="line" onClick={() => go({ room: 'settings', id: 'data' })}>Export / backup</Button><Button look="line" onClick={() => go({ room: 'settings', id: 'account' })}>Account & sync</Button></div></section>
+      <p className="marginalia-privacy">Your thoughts belong to you. This profile is private; nothing here is public or searchable.</p>
+    </div>
+  </Page>;
 }
 
 /* ---------- account and connections ---------- */
