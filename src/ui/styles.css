@@ -111,7 +111,7 @@
 
 /* Mobile polish: keep the town masthead crisp and navigation comfortably raised. */
 @media (max-width: 899px) {
-  .over-sky .running { background: var(--paper); color: var(--ink); }
+  .over-sky .running { background: transparent; }
   .running .mark { filter: none; text-shadow: none; }
   .dock { inset: auto 10px calc(env(safe-area-inset-bottom) + 8px); border-radius: 14px 18px 15px 19px; overflow: hidden; box-shadow: 0 -1px 0 var(--line), 0 3px 14px rgb(23 34 77 / .12); }
   .dock a, .dock button { padding-top: .38rem; padding-bottom: .38rem; }
