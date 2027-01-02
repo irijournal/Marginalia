@@ -100,3 +100,43 @@ export async function signOut() {
   const c = getClient(); if (!c) return;
   const { error } = await c.auth.signOut(); if (error) throw error;
 }
+
+
+/** Shared browser client for the entry gate and the private cloud sync. */
+export const getAuthClient = () => getClient();
+
+export async function signInWithEmailPassword(email: string, password: string) {
+  const c = getClient();
+  if (!c) throw new Error('Marginalia sign-in is not configured yet.');
+  const { data, error } = await c.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  return data.session;
+}
+
+export async function signUpWithEmailPassword(email: string, password: string) {
+  const c = getClient();
+  if (!c) throw new Error('Marginalia sign-in is not configured yet.');
+  const { data, error } = await c.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: window.location.origin },
+  });
+  if (error) throw error;
+  return data.session;
+}
+
+export async function requestPasswordReset(email: string) {
+  const c = getClient();
+  if (!c) throw new Error('Marginalia sign-in is not configured yet.');
+  const { error } = await c.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin,
+  });
+  if (error) throw error;
+}
+
+export async function updateAccountPassword(password: string) {
+  const c = getClient();
+  if (!c) throw new Error('Marginalia sign-in is not configured yet.');
+  const { error } = await c.auth.updateUser({ password });
+  if (error) throw error;
+}
